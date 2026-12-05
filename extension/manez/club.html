@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manez · Remote Player</title>
+  <link rel="icon" href="../icons/32.png">
+  <link rel="stylesheet" href="club.css">
+  <script defer src="game.js"></script>
+  <script defer src="club.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="topbar">
+      <div class="brand"><img src="../icons/48.png" width="35" height="35" alt=""><span>Manez <em>Club</em></span></div>
+    </div>
+  </header>
+  <main class="layout" hidden>
+    <aside class="account">
+      <section class="ticket" aria-labelledby="wallet-title">
+        <div class="ticket-top">
+          <div class="ticket-heading"><h2 id="wallet-title">Ton portefeuille</h2><span class="coin" aria-hidden="true">Mz</span></div>
+          <p class="balance"><strong id="balance">100</strong> <span>Mz</span></p>
+        </div>
+        <div class="ticket-bottom">
+          <div class="prime"><span>Prochaine prime <b id="grant">+5 Mz</b></span><time id="countdown">5:00</time></div>
+          <progress id="progress" max="300000" value="0" aria-label="Temps écoulé avant la prime"></progress>
+          <div class="ticket-note"><span id="rate">Cours ×1,00</span><span id="period-label">Toutes les 5 min à deux</span></div>
+        </div>
+      </section>
+      <div class="session-box">
+        <div class="session-heading"><span class="status-dot" aria-hidden="true"></span><strong id="mode-label">Ouverture…</strong></div>
+        <div id="local-tools" hidden>
+          <p>Sur cet ordinateur, passez d’un joueur à l’autre. Pour jouer à distance, appairez vos ordinateurs dans Remote Player.</p>
+          <div class="role-switch" aria-label="Joueur sur cet ordinateur">
+            <button type="button" id="role-a" aria-pressed="true">Joueur 1</button>
+            <button type="button" id="role-b" aria-pressed="false">Joueur 2</button>
+          </div>
+        </div>
+        <p id="live-note" hidden></p>
+      </div>
+      <details class="history"><summary>Derniers mouvements</summary><ul id="ledger"></ul></details>
+    </aside>
+    <section class="games" aria-label="Jeux de la séance">
+      <nav class="tabs" aria-label="Jeux">
+        <button id="tab-bingo" type="button" aria-pressed="true"><span class="grid-symbol" aria-hidden="true">▦</span> Bingo <span id="bingo-badge" class="badge" hidden></span></button>
+        <button id="tab-bets" type="button" aria-pressed="false"><span class="bet-symbol" aria-hidden="true">◇</span> Secrets <span id="bet-badge" class="badge" hidden></span></button>
+      </nav>
+      <p class="message" id="feedback" role="status" hidden></p>
+      <section id="bingo" aria-labelledby="bingo-title">
+        <h1 id="bingo-title">Bingo de l’épisode</h1>
+        <p class="intro">Repère une scène et coche sa case. Ton partenaire la valide.</p>
+        <div id="reviews"></div>
+        <div class="board-toolbar">
+          <div class="board-switch" aria-label="Choisir la grille">
+            <button id="mine" type="button" aria-pressed="true">Ma grille</button>
+            <button id="theirs" type="button" aria-pressed="false">Sa grille</button>
+          </div>
+          <button type="button" class="underlink" id="new-board">Nouvelle grille</button>
+        </div>
+        <div id="grid" class="grid" aria-label="Grille de bingo"></div>
+        <div id="empty-grid" class="empty" hidden>
+          <p id="empty-grid-text"></p>
+          <button type="button" class="primary" id="first-board">Créer ma grille</button>
+        </div>
+        <div class="board-key" id="board-key">
+          <span><i class="legend-open">○</i> À cocher</span>
+          <span><i class="legend-pending">…</i> En attente</span>
+          <span><i class="legend-done">✓</i> Validée</span>
+        </div>
+        <p class="bingo-prize"><strong>+25 Mz</strong> par ligne, colonne ou diagonale validée.</p>
+        <p class="wins" id="wins" hidden></p>
+      </section>
+      <section id="bets" aria-labelledby="bets-title" hidden>
+        <h1 id="bets-title">Secrets de l’épisode</h1>
+        <p class="intro">Ouvre un pari en achetant du <strong>Oui</strong>. Ensuite, chacun peut miser sur Oui ou Non et faire évoluer la cote.</p>
+        <button type="button" class="primary" id="new-bet">Créer un secret</button>
+        <div id="bet-list"></div>
+        <details class="history market-rules">
+          <summary>Comment se calcule mon gain ?</summary>
+          <p>Chaque camp démarre avec 1 Mz virtuel. Au verdict, tes mises gagnantes sont multipliées par la cote finale et le versement est arrondi au Mz inférieur.</p>
+          <p>Ton achat d’ouverture rapporte une prime de 1 Mz. Si tu as misé seul, ta mise te revient au verdict et tu gardes la prime. Si personne n’a choisi le camp gagnant, chacun récupère sa mise.</p>
+          <p>Jusqu’au verdict final, le créateur peut annuler le pari. Toutes les mises sont alors remboursées, achat d’ouverture compris, et la prime est reprise.</p>
+        </details>
+      </section>
+    </section>
+  </main>
+  <dialog id="board-dialog" aria-labelledby="board-title">
+    <div class="dialog-body">
+      <div class="dialog-heading"><h2 id="board-title">Créer ma grille</h2><button class="close" type="button" data-close aria-label="Fermer">×</button></div>
+      <p class="intro" id="board-hint"></p>
+      <form id="board-form">
+        <button class="underlink suggestions" type="button" id="suggest">Remplir avec des idées</button>
+        <div class="fields" id="fields"></div>
+        <p class="message error form-error" role="alert" hidden></p>
+        <button type="submit" class="primary" id="board-save">Créer ma grille</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="bet-dialog" aria-labelledby="offer-title">
+    <div class="dialog-body">
+      <div class="dialog-heading"><h2 id="offer-title">Créer un secret</h2><button type="button" class="close" data-close aria-label="Fermer">×</button></div>
+      <form id="bet-form">
+        <label for="prediction">Une question à trancher par Oui ou Non</label>
+        <textarea id="prediction" rows="2" required maxlength="120" placeholder="Est-ce que Léa connaît déjà le secret ?"></textarea>
+        <label for="opening-amount">Coût d’ouverture en Mz</label>
+        <input id="opening-amount" type="number" step="1" required>
+        <p class="hint" id="opening-hint"></p>
+        <div class="order-preview" aria-live="polite">
+          <strong id="opening-purchase"></strong>
+          <p id="opening-balance"></p>
+        </div>
+        <p class="message error form-error" role="alert" hidden></p>
+        <button type="submit" class="primary" id="opening-submit">Créer et acheter du Oui</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="cancel-dialog" aria-labelledby="cancel-title">
+    <div class="dialog-body">
+      <div class="dialog-heading"><h2 id="cancel-title">Annuler le pari ?</h2><button type="button" class="close" data-close aria-label="Fermer">×</button></div>
+      <p class="intro" id="cancel-secret"></p>
+      <form id="cancel-form">
+        <p id="cancel-detail"></p>
+        <dl class="refund-list">
+          <div><dt>Ton portefeuille</dt><dd id="cancel-own"></dd></div>
+          <div><dt>Portefeuille du partenaire</dt><dd id="cancel-other"></dd></div>
+        </dl>
+        <p class="hint" id="cancel-bonus" hidden></p>
+        <p class="message error form-error" role="alert" hidden></p>
+        <button type="submit" class="primary" id="cancel-submit">Annuler et rembourser</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="stake-dialog" aria-labelledby="stake-title">
+    <div class="dialog-body">
+      <div class="dialog-heading"><h2 id="stake-title">Miser</h2><button type="button" class="close" data-close aria-label="Fermer">×</button></div>
+      <p class="intro" id="stake-secret"></p>
+      <form id="stake-form">
+        <label for="stake">Ta mise en Mz</label>
+        <input id="stake" type="number" step="1" min="1" required value="10">
+        <p class="hint" id="stake-hint"></p>
+        <div class="order-preview" aria-live="polite">
+          <p id="stake-quote"></p>
+          <strong id="stake-return"></strong>
+          <p id="stake-bonus" hidden>Si ta mise arrive en premier, tu touches aussi +1 Mz.</p>
+        </div>
+        <p class="message error form-error" role="alert" hidden></p>
+        <button type="submit" class="primary" id="stake-submit">Confirmer la mise</button>
+      </form>
+    </div>
+  </dialog>
+</body>
+</html>

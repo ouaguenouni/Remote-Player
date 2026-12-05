@@ -11,7 +11,10 @@
 <body>
   <header>
     <div class="brand"><img src="icons/48.png" width="31" height="31" alt=""> Remote Player</div>
-    <button class="text-button" id="settings" hidden>Appairage</button>
+    <div class="header-actions">
+      <button class="text-button" type="button" id="open-manez" title="Ouvrir le bingo et les paris dans le panneau latéral" disabled>Manez</button>
+      <button class="text-button" id="settings" hidden>Appairage</button>
+    </div>
   </header>
   <main>
     <p id="loading" role="status">Ouverture…</p>
@@ -30,6 +33,10 @@
       </form>
       <button class="text-button forget" id="forget" hidden>Dissocier les ordinateurs</button>
     </section>
+    <section id="invite-section" hidden aria-labelledby="invite-title">
+      <h2 id="invite-title">Invitations reçues</h2>
+      <div id="invite-list"></div>
+    </section>
     <section id="watch" hidden aria-labelledby="session-title">
       <h1 id="session-title"></h1>
       <p class="intro" id="description" aria-live="polite"></p>
@@ -38,8 +45,14 @@
         <span class="bridge" aria-hidden="true"></span>
         <div class="person"><i id="peer-dot"></i><div>Son lecteur<small id="peer-state"></small></div></div>
       </div>
-      <button class="primary" id="session-button"></button>
+      <button class="primary" type="button" id="propose" hidden>Proposer un partage</button>
+      <button class="primary" type="button" id="session-button"></button>
     </section>
+    <section id="other-shares" hidden aria-labelledby="other-title">
+      <h2 id="other-title">Autres onglets partagés</h2>
+      <div id="share-list"></div>
+    </section>
+    <p id="notice" role="status" hidden></p>
     <p id="error" role="alert" hidden></p>
   </main>
 </body>

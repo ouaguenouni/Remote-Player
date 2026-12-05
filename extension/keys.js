@@ -1,3 +1,5 @@
+import { isShareId } from "./sharing.js";
+
 const text = new TextEncoder();
 const decoder = new TextDecoder();
 const prefix = "RP1-";
@@ -46,7 +48,7 @@ export function getIdentity() {
   return identityPromise;
 }
 
-export async function derivePair(identity, input) {
+export async function derivePair(identity, input, scope = "video") {
   const code = String(input).trim();
   if (code === identity.code) throw new Error("C’est ta propre clé. Colle celle de l’autre ordinateur.");
   if (!/^RP1-[A-Za-z0-9_-]{43}$/.test(code)) throw new Error("Colle la clé publique complète, avec son préfixe RP1-.");
@@ -61,7 +63,14 @@ export async function derivePair(identity, input) {
   }
   const material = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveKey", "deriveBits"]);
   const codes = [identity.code, code].sort();
-  const salt = text.encode(["Remote Player 1", ...codes].join("\n"));
+  const domains = {
+    video: ["Remote Player 1", "remote-player/v1/"],
+    manez: ["Remote Player Manez 1", "remote-player/manez/v1/"],
+    invitations: ["Remote Player Invitations 1", "remote-player/invitations/v1/"]
+  };
+  const domain = isShareId(scope) ? ["Remote Player Shared Video 1 " + scope, "remote-player/share/v1/"] : domains[scope];
+  if (!Array.isArray(domain)) throw new Error("Canal de partage inconnu.");
+  const salt = text.encode([domain[0], ...codes].join("\n"));
   const derive = label => ({ name: "HKDF", hash: "SHA-256", salt, info: text.encode(label) });
   const [sendSide, receiveSide] = codes[0] === identity.code ? ["a", "b"] : ["b", "a"];
   const keyFor = (side, usage) => crypto.subtle.deriveKey(derive("commands/" + side), material,
@@ -70,8 +79,9 @@ export async function derivePair(identity, input) {
     crypto.subtle.deriveBits(derive("room"), material, 192),
     keyFor(sendSide, "encrypt"), keyFor(receiveSide, "decrypt")
   ]);
-  const topic = "remote-player/v1/" + encode(room) + "/";
-  return { sendTopic: topic + sendSide, receiveTopic: topic + receiveSide, sendKey, receiveKey };
+  const roomId = encode(room);
+  const topic = domain[1] + roomId + "/";
+  return { roomId, side: sendSide, sendTopic: topic + sendSide, receiveTopic: topic + receiveSide, sendKey, receiveKey };
 }
 
 export async function seal(key, message) {
@@ -83,8 +93,8 @@ export async function seal(key, message) {
   return packet;
 }
 
-export async function unseal(key, packet) {
-  if (packet.byteLength < 29 || packet.byteLength > 4096) return null;
+export async function unseal(key, packet, maxBytes = 4096) {
+  if (packet.byteLength < 29 || packet.byteLength > maxBytes) return null;
   try {
     const bytes = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packet.subarray(0, 12) }, key, packet.subarray(12));
     return JSON.parse(decoder.decode(bytes));

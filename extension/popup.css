@@ -13,6 +13,7 @@ header {
   min-height: 61px; padding: 12px 20px; border-bottom: 1px solid #e4e0d9;
 }
 .brand { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 720; letter-spacing: -.04em; }
+.header-actions { display: flex; align-items: center; gap: 15px; }
 main { padding: 23px 21px 22px; }
 h1 { margin: 0 0 7px; font-size: 24px; line-height: 1.15; font-weight: 675; letter-spacing: -.055em; text-wrap: balance; }
 .intro { margin: 0 0 20px; color: #5e596a; line-height: 1.5; text-wrap: pretty; }
@@ -54,3 +55,15 @@ form .primary { margin-top: 17px; }
 .bridge { flex: 0 1 25px; height: 1px; background: #cec7db; }
 #loading { margin: 0; color: #605967; }
 #error { margin: 12px 0 0; padding: 9px 11px; background: #faeae4; color: #813725; border-radius: 6px; font-size: 13px; }
+h2 { margin: 0 0 8px; font-size: 13px; font-weight: 680; }
+#invite-section { padding-bottom: 15px; margin-bottom: 17px; border-bottom: 1px solid #e4e0d9; }
+.invitation { padding: 11px; border: 1px solid #dcd7e4; border-radius: 8px; background: #f3f1f6; }
+.invitation + .invitation { margin-top: 7px; }
+.invitation strong, .invitation small { display: block; overflow-wrap: anywhere; }
+.invitation small { margin: 3px 0 8px; color: #625c70; }
+.invite-actions { display: flex; gap: 12px; align-items: center; }
+.invite-actions .primary { width: auto; padding: 5px 12px; font-size: 12px; }
+#session-button.manual { margin-top: 8px; }
+#other-shares { margin-top: 15px; border-top: 1px solid #e4e0d9; padding-top: 12px; }
+.share-tab { display: block; text-align: left; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#notice { color: #554773; margin: 12px 0 0; font-size: 12px; }

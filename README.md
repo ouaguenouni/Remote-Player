@@ -1,6 +1,6 @@
 # Remote Player
 
-Une extension Chrome pour regarder une vidéo à deux. Chacun ouvre sa propre copie de la même vidéo. Quand l’un lance la lecture, met en pause ou déplace le curseur, le lecteur de l’autre suit.
+Une extension Chrome pour regarder une vidéo à deux. Un clic propose la vidéo au partenaire appairé. Quand l’un lance la lecture, met en pause ou déplace le curseur, le lecteur de l’autre suit.
 
 ## Se faire guider par Claude Code
 
@@ -25,25 +25,43 @@ Depuis un dossier vide, cette demande permet aussi à Claude Code de récupérer
 
 Ouvrez Remote Player et cliquez chacun sur **Copier** à côté de votre clé publique. Échangez ces clés dans votre conversation habituelle. Chacun colle la clé reçue dans **Clé de l’autre ordinateur**, puis clique sur **Appairer les ordinateurs**. Chaque profil Chrome conserve sa clé privée et l’appairage après redémarrage.
 
+## Mettre à jour depuis GitHub
+
+Sur l’ordinateur où Chrome est installé, ouvrez Claude Code et collez cette demande.
+
+> Mets à jour Remote Player depuis https://github.com/ouaguenouni/Remote-Player, branche main. Utilise le dossier déjà chargé dans Chrome pour conserver mon appairage et mes Mz. Vérifie la version installée et laisse-moi recharger l’extension après mon épisode.
+
+Si Chrome charge **extension** depuis un clone sur **main**, lancez `git pull --ff-only origin main` dans ce clone. Pour une installation depuis un dossier extrait, clonez le dépôt GitHub dans un autre dossier, puis copiez le contenu de **extension** à côté du **manifest.json** déjà chargé. Après la séance, ouvrez `chrome://extensions` et cliquez sur **Recharger** sur la carte **Remote Player**. La version **1.2.0** ajoute **Proposer un partage** et les partages simultanés.
+
 ## Regarder ensemble
 
-1. Ouvrez la même version de la vidéo, chacun de votre côté. Vous pouvez utiliser deux adresses différentes ou deux copies locales du même fichier.
-2. Dans l’onglet vidéo, ouvrez Remote Player et cliquez chacun sur **Connecter cet onglet**. La première personne peut déjà se placer au passage voulu. Le deuxième lecteur reprend la séance à cette position.
-3. Lorsque la fenêtre indique **Lecture à deux**, fermez-la et utilisez les commandes habituelles du lecteur. Seul l’onglet connecté participe à la séance.
-4. Pour arrêter, cliquez sur **Quitter la séance** ou fermez l’onglet connecté. Pour changer de partenaire, ouvrez **Appairage**.
+1. Dans l’onglet de la vidéo, ouvrez Remote Player et cliquez sur **Proposer un partage**. Vous pouvez déjà lancer la vidéo ou vous placer au passage voulu.
+2. Sur l’autre ordinateur, un compteur apparaît sur l’icône de Remote Player. Ouvrez l’extension pour voir le titre et le site. **Accepter** ouvre la même adresse dans un nouvel onglet et synchronise la lecture avec l’onglet source. **Refuser** écarte l’invitation.
+3. Proposez une deuxième vidéo depuis un autre onglet. Chaque paire d’onglets a ses propres commandes de lecture, pause et position. **Autres onglets partagés** permet de passer d’une séance à l’autre.
+4. **Annuler la proposition** retire une invitation en attente. **Quitter ce partage** ou fermer son onglet arrête la synchronisation de cette paire. Les propositions restent disponibles pendant la session Chrome tant que l’onglet source garde l’adresse proposée.
+
+Pour un fichier local, chacun ouvre sa propre copie. Le partenaire accepte depuis l’onglet de son fichier. Pour synchroniser manuellement deux pages dont les adresses diffèrent, cliquez chacun sur **Connecter cet onglet**. Cette connexion manuelle peut coexister avec les partages sur invitation.
+
+## Manez
+
+Ouvrez **Remote Player → Manez** depuis l’onglet vidéo. Le bingo et les paris s’ouvrent dans un panneau latéral. Sur deux ordinateurs déjà appairés, ouvrez chacun le panneau pour retrouver votre duo. Sur un seul ordinateur non appairé, **Joueur 1** et **Joueur 2** permettent de partager une partie locale.
+
+Chaque joueur commence avec **100 Mz**. Chacun peut créer une grille de neuf scènes. Le partenaire valide les cases cochées. Chaque ligne, colonne ou diagonale validée rapporte **25 Mz**. Dans **Secrets**, ouvrir un pari place toute la mise initiale sur **Oui**. Les mises modifient les cotes. La première mise rapporte **1 Mz** et deux verdicts identiques règlent le pari. Jusqu’au verdict final, le créateur peut l’annuler pour rendre les mises et reprendre la prime.
+
+Chaque profil Chrome conserve les portefeuilles, les grilles, les validations et les paris entre deux épisodes. Chaque duo retrouve sa propre sauvegarde. Lorsque vous jouez sur le même ordinateur, la partie locale a sa propre sauvegarde. Les parties de l’ancienne extension **Manez Club — Démo** se consultent dans celle-ci. La prime de séance tombe toutes les cinq minutes de présence à deux et continue pendant la lecture connectée si vous refermez le panneau. Le jeu du duo utilise un canal chiffré distinct sur le même relais que la vidéo.
 
 ## Si un lecteur attend
 
 - **À la recherche du lecteur.** Lancez le lecteur si le site affiche d’abord une vignette. Si la page contient plusieurs vidéos, cliquez dans celle que vous voulez piloter. Vérifiez aussi l’accès au site dans les détails de l’extension.
 - **Un clic pour démarrer.** Cliquez sur **Rejoindre la lecture** dans la page ou sur le bouton Lecture du lecteur. Chrome peut demander une première interaction pour autoriser le son. [Règles de lecture automatique de Chrome](https://developer.chrome.com/blog/autoplay)
 - **Fichier local.** Dans `chrome://extensions`, ouvrez **Détails** pour Remote Player et activez **Autoriser l’accès aux URL de fichier**. Ouvrez ensuite la vidéo dans un onglet Chrome.
-- **En attente de l’autre.** Vérifiez que vous avez chacun enregistré la clé de l’autre et connecté votre onglet. Si le relais est indisponible, l’extension retente automatiquement la connexion.
+- **En attente de l’autre.** Vérifiez que les deux navigateurs sont ouverts et que chacun a enregistré la clé de l’autre. Pour les invitations, installez la version 1.2.0 ou ultérieure sur les deux ordinateurs. Si le relais est indisponible, l’extension retente automatiquement la connexion.
 
 L’extension pilote les lecteurs qui exposent une vidéo HTML à Chrome, y compris les lecteurs intégrés dans une iframe accessible. La compatibilité avec un format dépend des codecs de Chrome et du lecteur utilisé par le site. Un lecteur propriétaire peut limiter les commandes disponibles. Sur un direct à durée indéfinie, la synchronisation porte sur la lecture et la pause. Pour caler les scènes d’un film, utilisez le même montage avec les mêmes coupures publicitaires.
 
 ## Ce qui circule entre les appareils
 
-Les deux installations dérivent un secret commun à partir de leurs clés X25519. Les commandes et les messages de présence sont chiffrés sur l’appareil avec AES-GCM et des clés dérivées par HKDF. Chaque connexion utilise un nouvel identifiant de séance. La vidéo, son adresse, le titre de la page et la clé privée restent sur l’ordinateur.
+Les deux installations dérivent un secret commun à partir de leurs clés X25519. Les commandes et les messages de présence sont chiffrés sur l’appareil avec AES-GCM et des clés dérivées par HKDF. Chaque connexion utilise un nouvel identifiant de séance. En cliquant sur **Proposer un partage**, vous envoyez au partenaire le titre et l’adresse complète de la page Web, paramètres et fragment compris. Pour un fichier local, l’invitation contient son nom. Chaque partage dispose de son propre canal chiffré. Le site fournit la vidéo directement à chaque navigateur avec les accès de son utilisateur.
 
 L’extension utilise le relais MQTT public de test d’EMQX, par WebSocket sécurisé sur le port 8084. Les deux ordinateurs établissent une connexion sortante. Le relais voit les adresses IP, les horaires, le canal de routage et des messages chiffrés. Sa disponibilité conditionne la synchronisation. [Relais public EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker)
 

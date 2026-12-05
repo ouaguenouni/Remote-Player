@@ -12,9 +12,10 @@ export function validPlayback(value) {
 }
 
 export class DuoLink {
-  constructor(keys, media) {
+  constructor(keys, media, role = "manual") {
     this.keys = keys;
     this.media = media;
+    this.role = role;
     this.phase = "connecting";
     this.outbox = Promise.resolve();
     this.inbox = Promise.resolve();
@@ -107,13 +108,15 @@ export class DuoLink {
       const waited = this.waitTime(m.from);
       const heard = this.heardHello.has(m.from);
       const first = heard === m.heardHello ? waited > m.waited || (waited === m.waited && this.id < m.from) : heard;
-      this.author = first ? this.id : m.from;
+      const startHere = this.role === "manual" ? first : this.role === "host";
+      this.author = startHere ? this.id : m.from;
+      this.awaitingSource = this.role === "guest";
       this.requested = false;
       this.phase = "online";
       this.presence(m.from);
       this.peer.ready = m.ready;
       if (this.author === this.id) this.snapshot();
-      else if (!m.ready && this.media.read()) this.changed(this.media.read());
+      else if (!this.awaitingSource && !m.ready && this.media.read()) this.changed(this.media.read());
       else this.requestSnapshot();
     }
     if (this.peer?.id !== m.from || m.seq <= this.peer.sequence) return;
@@ -153,11 +156,12 @@ export class DuoLink {
     this.revision = m.revision;
     this.author = m.author;
     this.requested = false;
+    if (this.media.read()) this.awaitingSource = false;
     this.media.apply(m.playback, this.latency, m.kind === "tick");
   }
 
   changed(playback) {
-    if (!this.peer || !validPlayback(playback)) return;
+    if (!this.peer || this.awaitingSource || !validPlayback(playback)) return;
     // A logical clock and stable tie-breaker converge even for simultaneous clicks.
     this.revision++;
     this.author = this.id;
@@ -179,7 +183,8 @@ export class DuoLink {
     if (!this.peer) return;
     this.presence(this.peer.id);
     if (this.media.read()) {
-      if (this.peer.ready) this.requestSnapshot();
+      if (this.role === "host" && this.author === this.id) this.snapshot();
+      else if (this.peer.ready || this.awaitingSource) this.requestSnapshot();
       else this.changed(this.media.read());
     }
   }

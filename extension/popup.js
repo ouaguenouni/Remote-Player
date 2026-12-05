@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
+const manezButton = $("open-manez");
 let model = null;
 let tabId = null;
+let windowId = null;
 let editing = false;
 let busy = false;
 let refreshing = false;
@@ -38,6 +40,42 @@ function indicator(side, ready, blocked, waiting) {
   setText(side + "-state", blocked ? "Clic requis" : ready ? "Détecté" : waiting ? "En attente" : "Recherche…");
 }
 
+const rendered = new Map();
+function renderList(id, items, build) {
+  const signature = JSON.stringify(items);
+  if (rendered.get(id) === signature) return;
+  rendered.set(id, signature);
+  $(id).replaceChildren(...items.map(build));
+}
+
+function control(label, className, op, fields) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.textContent = label;
+  button.onclick = () => act(button, () => call(op, { tabId, expectedPeer: model.peerCode, ...fields }));
+  return button;
+}
+
+function invitation(item) {
+  const card = document.createElement("article");
+  card.className = "invitation";
+  const name = document.createElement("strong");
+  name.textContent = item.title;
+  const source = document.createElement("small");
+  if (item.kind === "web") {
+    source.textContent = new URL(item.url).host + (item.canAccept ? "" : " · Reconnexion au partenaire…");
+    source.title = item.url;
+  } else source.textContent = "Fichier local · Accepte depuis l’onglet où ta copie est ouverte.";
+  const actions = document.createElement("div");
+  actions.className = "invite-actions";
+  const accept = control("Accepter", "primary", "accept", { id: item.id });
+  accept.disabled = !item.canAccept;
+  actions.append(accept, control("Refuser", "text-button", "refuse", { id: item.id }));
+  card.append(name, source, actions);
+  return card;
+}
+
 function render() {
   const pairView = editing || !model.peerCode;
   $("loading").hidden = true;
@@ -46,13 +84,46 @@ function render() {
   $("pairing").hidden = !pairView;
   $("watch").hidden = pairView;
   $("forget").hidden = !model.peerCode;
+  const sharing = Boolean($("propose") && Array.isArray(model.incoming));
+  if ($("invite-section")) {
+    $("invite-section").hidden = pairView || !model.incoming?.length;
+    $("other-shares").hidden = pairView || !model.otherTabs?.length;
+    $("notice").hidden = pairView || !model.notice;
+    setText("notice", model.notice || "");
+  }
   if (pairView) {
     $("own").value = model.ownCode;
     setText("save", model.peerCode ? "Enregistrer l’appairage" : "Appairer les ordinateurs");
     return;
   }
   const s = model.session;
-  const [title, description] = describe(s);
+  let [title, description] = describe(s);
+  if (sharing) {
+    renderList("invite-list", model.incoming, invitation);
+    renderList("share-list", model.otherTabs, item => control(
+      item.title + (item.pending ? " · En attente" : ""), "text-button share-tab", "focus", { tabId: item.tabId }));
+    if (model.accepting) {
+      title = "Connexion au partage";
+      description = "L’onglet de ton partenaire confirme la vidéo.";
+    } else if (model.pending) {
+      title = "Partage proposé";
+      description = model.signalPhase === "online" ? "Ton partenaire peut accepter l’invitation dans Remote Player."
+        : "L’invitation sera transmise quand ton partenaire sera connecté.";
+    } else if (!s) {
+      title = "Regarder à deux";
+      description = model.file ? "Ton partenaire pourra accepter depuis sa propre copie du fichier."
+        : model.available ? "Ton partenaire pourra ouvrir cette vidéo et te rejoindre au même passage."
+        : model.canConnect ? "Tu peux connecter cette page manuellement."
+        : "Ouvre la page de la vidéo pour proposer un partage.";
+    } else if (s.role !== "manual" && s.phase === "waiting") {
+      description = "Le lecteur de ton partenaire rejoint ce partage.";
+    }
+    $("propose").hidden = Boolean(s || model.accepting);
+    $("propose").disabled = !model.pending && !model.available;
+    setText("propose", model.pending ? "Annuler la proposition" : "Proposer un partage");
+    $("propose").classList.toggle("secondary", Boolean(model.pending));
+    $("session-button").hidden = !s && (Boolean(model.pending) || model.accepting || !model.manualFree || !model.canConnect);
+  }
   setText("session-title", title);
   setText("description", description);
   $("players").hidden = !s;
@@ -61,11 +132,12 @@ function render() {
     indicator("peer", s.peerReady, s.peerBlocked, s.phase !== "online");
   }
   setText("session-button", s ? "Quitter la séance" : "Connecter cet onglet");
-  $("session-button").classList.toggle("secondary", Boolean(s));
+  $("session-button").className = s ? "primary secondary" : sharing ? "text-button manual" : "primary";
+  if (sharing && s && s.role !== "manual") setText("session-button", "Quitter ce partage");
 }
 
 async function refresh() {
-  model = await call("status");
+  model = await call("status", { tabId });
   render();
 }
 
@@ -115,14 +187,25 @@ $("forget").addEventListener("click", () => act($("forget"), async () => {
   editing = false;
 }));
 $("session-button").addEventListener("click", () => act($("session-button"), () =>
-  model.session ? call("stop") : call("start", { tabId })));
+  model.session ? call("stop", { tabId, id: model.session.id, expectedPeer: model.peerCode }) : call("start", { tabId, expectedPeer: model.peerCode })));
+$("propose")?.addEventListener("click", () => act($("propose"), () =>
+  call(model.pending ? "cancelOffer" : "offer", { tabId, id: model.pending, expectedPeer: model.peerCode })));
+manezButton?.addEventListener("click", async () => {
+  try {
+    if (!chrome.sidePanel?.open) throw new Error("Recharge Remote Player dans chrome://extensions après ta séance pour ouvrir Manez.");
+    await chrome.sidePanel.open({ windowId });
+    window.close();
+  } catch (error) { showError(error.message); }
+});
 
 try {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = tab?.id;
+  windowId = tab?.windowId;
+  if (manezButton) manezButton.disabled = !Number.isInteger(windowId);
   await refresh();
   setInterval(async () => {
-    if (busy || editing || refreshing || !model?.session) return;
+    if (busy || editing || refreshing || !model?.peerCode) return;
     refreshing = true;
     try { await refresh(); } catch (error) { showError(error.message); }
     finally { refreshing = false; }
