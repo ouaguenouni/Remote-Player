@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Remote Player",
+  "description": "Regardez une vidéo à deux. La lecture, la pause et la position se synchronisent entre vos onglets appairés.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "133",
+  "permissions": ["storage", "scripting", "webNavigation", "alarms"],
+  "host_permissions": ["http://*/*", "https://*/*", "file:///*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "Remote Player",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; connect-src wss://broker.emqx.io:8084; base-uri 'none'"
+  }
+}

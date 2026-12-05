@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Remote Player</title>
+  <link rel="icon" href="icons/32.png">
+  <link rel="stylesheet" href="popup.css">
+  <script src="popup.js" type="module"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="icons/48.png" width="31" height="31" alt=""> Remote Player</div>
+    <button class="text-button" id="settings" hidden>Appairage</button>
+  </header>
+  <main>
+    <p id="loading" role="status">Ouverture…</p>
+    <section id="pairing" hidden aria-labelledby="pair-title">
+      <h1 id="pair-title">Appairer vos ordinateurs</h1>
+      <p class="intro">Échangez vos clés publiques dans votre conversation. Une seule fois suffit.</p>
+      <label for="own">Ta clé publique</label>
+      <div class="key-field">
+        <input id="own" readonly spellcheck="false">
+        <button id="copy" class="copy" aria-label="Copier ma clé publique">Copier</button>
+      </div>
+      <form id="pair-form">
+        <label for="peer">Clé de l’autre ordinateur</label>
+        <input id="peer" placeholder="RP1-…" required autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="primary" type="submit" id="save">Appairer les ordinateurs</button>
+      </form>
+      <button class="text-button forget" id="forget" hidden>Dissocier les ordinateurs</button>
+    </section>
+    <section id="watch" hidden aria-labelledby="session-title">
+      <h1 id="session-title"></h1>
+      <p class="intro" id="description" aria-live="polite"></p>
+      <div id="players" hidden>
+        <div class="person"><i id="local-dot"></i><div>Ton lecteur<small id="local-state"></small></div></div>
+        <span class="bridge" aria-hidden="true"></span>
+        <div class="person"><i id="peer-dot"></i><div>Son lecteur<small id="peer-state"></small></div></div>
+      </div>
+      <button class="primary" id="session-button"></button>
+    </section>
+    <p id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>
