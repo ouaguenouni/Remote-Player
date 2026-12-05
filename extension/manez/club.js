@@ -93,6 +93,7 @@ function receive(value) {
     choosingCell = false;
     lastReceipt = "";
     $("feedback").hidden = true;
+    $("bet-history").open = false;
     document.querySelector("dialog[open]")?.close();
   }
   const confirmed = sameRoom && table?.pending && !value.pending;
@@ -243,7 +244,7 @@ function bingo() {
     const description = editing ? "Modifier la case " + (index + 1) + " · " + cell.label : cell.label + " · " + labels[cell.status];
     node.setAttribute("aria-label", description + (cell.proposedLabel ? " · Modification en attente · " + cell.proposedLabel : ""));
     node.title = node.getAttribute("aria-label");
-    const mark = element("span", { open: "", pending: "…", confirmed: "✓" }[cell.status], "tile-mark");
+    const mark = element("span", null, "tile-mark " + cell.status);
     mark.setAttribute("aria-hidden", "true");
     node.append(mark, element("span", cell.label));
     if (cell.proposedLabel) node.append(element("small", "Modification en attente · " + cell.proposedLabel));
@@ -460,15 +461,24 @@ function render() {
   if (tab === "bingo") bingo();
   else {
     $("new-bet").disabled = !playable();
-    if (changed("bets", [side(), data.bets, data.balances[side()], playable()])) {
-      const list = data.bets.map(bet => {
+    if (changed("bets", [table?.room, side(), data.bets, data.balances[side()], playable()])) {
+      const current = [], past = [];
+      for (const bet of data.bets) {
         const card = bet.kind === "market" ? marketCard(bet) : legacyBetCard(bet);
-        if (bet.author === side() && rules.liveBet(bet)) {
+        if (!rules.liveBet(bet)) {
+          past.push(card);
+          continue;
+        }
+        if (bet.author === side()) {
           card.append(button("Annuler le pari", "underlink cancel-bet", () => openCancellation(bet), playable()));
         }
-        return card;
-      });
-      $("bet-list").replaceChildren(...(list.length ? list : [element("p", "Quel secret va se dévoiler ? Ouvre la première question de l’épisode.", "empty")]));
+        current.push(card);
+      }
+      if (!current.length) current.push(element("p", "Aucun pari en cours.", "empty"));
+      $("bet-list").replaceChildren(...current);
+      $("past-bets").replaceChildren(...past);
+      $("bet-history").hidden = past.length === 0;
+      $("bet-history-count").textContent = String(past.length);
     }
   }
   updateOrder();

@@ -213,7 +213,7 @@ async function restore() {
       restored.push(entry);
     } catch { /* The tab was closed while the worker was asleep. */ }
   }
-  await chrome.action.setBadgeBackgroundColor({ color: "#51409d" });
+  await chrome.action.setBadgeBackgroundColor({ color: "#362c65" });
   await save(restored);
   if (peerCode) await listen();
   else await chrome.alarms.clear(wakeAlarm);

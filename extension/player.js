@@ -113,7 +113,7 @@
     const button = document.createElement("button");
     button.textContent = info.failure === "NotAllowedError" ? "▶  Rejoindre la lecture" : "▶  Réessayer la lecture";
     button.title = "Remote Player · Autoriser la lecture sur cet appareil";
-    button.style.cssText = "background:#30275e;color:white;border:1px solid #afa4ef;border-radius:20px;padding:10px 16px;font:600 14px system-ui;cursor:pointer;white-space:nowrap;box-shadow:0 2px 12px #0005";
+    button.style.cssText = "background:#362c65;color:#f5f0d7;border:1px solid #c5b8ff;border-radius:4px;padding:10px 16px;font:600 14px system-ui;cursor:pointer;white-space:nowrap";
     host.attachShadow({ mode: "closed" }).append(button);
     button.addEventListener("click", event => {
       if (!event.isTrusted) return;

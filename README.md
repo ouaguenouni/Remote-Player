@@ -33,6 +33,8 @@ Sur l’ordinateur où Chrome est installé, ouvrez Claude Code et collez cette 
 
 Si Chrome charge **extension** depuis un clone sur **main**, lancez `git pull --ff-only origin main` dans ce clone. Pour une installation depuis un dossier extrait, clonez le dépôt GitHub dans un autre dossier, puis copiez le contenu de **extension** à côté du **manifest.json** déjà chargé. Après la séance, ouvrez `chrome://extensions` et cliquez sur **Recharger** sur la carte **Remote Player**. La version **1.4.0** ajoute le suivi des changements de vidéo dans un onglet partagé.
 
+Depuis la version **1.5.0**, le menu en haut à droite de Remote Player et de Manez propose **Auto**, **Clair** et **Sombre**. **Auto** suit l’apparence de votre appareil. Le choix s’applique aux deux fenêtres et reste enregistré dans votre profil Chrome.
+
 ## Regarder ensemble
 
 1. Dans l’onglet de la vidéo, ouvrez Remote Player et cliquez sur **Proposer un partage**. Vous pouvez déjà lancer la vidéo ou vous placer au passage voulu.
@@ -50,6 +52,8 @@ Sur une page Web qui garde la même adresse, Remote Player peut suivre l’entr�
 Ouvrez **Remote Player → Manez** depuis l’onglet vidéo. Le bingo et les paris s’ouvrent dans un panneau latéral. Sur deux ordinateurs déjà appairés, ouvrez chacun le panneau pour retrouver votre duo. Sur un seul ordinateur non appairé, **Joueur 1** et **Joueur 2** permettent de partager une partie locale.
 
 Chaque joueur commence avec **100 Mz**. Chacun peut créer une grille de neuf scènes. Le partenaire valide les cases cochées. Chaque ligne, colonne ou diagonale validée rapporte **25 Mz**. Dans **Secrets**, ouvrir un pari place toute la mise initiale sur **Oui**. Les mises modifient les cotes. La première mise rapporte **1 Mz** et deux verdicts identiques règlent le pari. Jusqu’au verdict final, le créateur peut l’annuler pour rendre les mises et reprendre la prime.
+
+Les paris en cours et les verdicts à confirmer restent visibles dans **Secrets**. Dépliez **Ancien paris** pour retrouver les résultats et les annulations, du plus récent au plus ancien.
 
 Dans **Bingo → Ma grille**, cliquez sur **Modifier une case**, choisissez la case et proposez son nouveau texte. Votre partenaire voit les deux textes et peut accepter ou refuser. Un refus conserve la case et son état. Après acceptation, la nouvelle scène est à cocher. Les Mz déjà gagnés restent acquis et chaque alignement rapporte une seule fois par grille. Cette fonction est disponible depuis la version **1.3.0**.
 

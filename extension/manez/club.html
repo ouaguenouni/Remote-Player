@@ -5,21 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Manez · Remote Player</title>
   <link rel="icon" href="../icons/32.png">
+  <link rel="stylesheet" href="../theme.css">
   <link rel="stylesheet" href="club.css">
+  <script defer src="../theme.js"></script>
   <script defer src="game.js"></script>
   <script defer src="club.js"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="topbar">
-      <div class="brand"><img src="../icons/48.png" width="35" height="35" alt=""><span>Manez <em>Club</em></span></div>
+      <div class="brand"><img src="../icons/48.png" width="32" height="32" alt=""><span>Manez Club</span></div>
+      <label class="theme-picker" title="Thème de l’interface">
+        <select id="theme" aria-label="Thème de l’interface">
+          <option value="system">Auto</option>
+          <option value="light">Clair</option>
+          <option value="dark">Sombre</option>
+        </select>
+      </label>
     </div>
   </header>
   <main class="layout" hidden>
     <aside class="account">
       <section class="ticket" aria-labelledby="wallet-title">
         <div class="ticket-top">
-          <div class="ticket-heading"><h2 id="wallet-title">Ton portefeuille</h2><span class="coin" aria-hidden="true">Mz</span></div>
+          <h2 id="wallet-title">Ton portefeuille</h2>
           <p class="balance"><strong id="balance">100</strong> <span>Mz</span></p>
         </div>
         <div class="ticket-bottom">
@@ -31,7 +40,7 @@
       <div class="session-box">
         <div class="session-heading"><span class="status-dot" aria-hidden="true"></span><strong id="mode-label">Ouverture…</strong></div>
         <div id="local-tools" hidden>
-          <p>Sur cet ordinateur, passez d’un joueur à l’autre. Pour jouer à distance, appairez vos ordinateurs dans Remote Player.</p>
+          <p>Pour jouer à distance, appairez vos ordinateurs dans Remote Player.</p>
           <div class="role-switch" aria-label="Joueur sur cet ordinateur">
             <button type="button" id="role-a" aria-pressed="true">Joueur 1</button>
             <button type="button" id="role-b" aria-pressed="false">Joueur 2</button>
@@ -43,8 +52,8 @@
     </aside>
     <section class="games" aria-label="Jeux de la séance">
       <nav class="tabs" aria-label="Jeux">
-        <button id="tab-bingo" type="button" aria-pressed="true"><span class="grid-symbol" aria-hidden="true">▦</span> Bingo <span id="bingo-badge" class="badge" hidden></span></button>
-        <button id="tab-bets" type="button" aria-pressed="false"><span class="bet-symbol" aria-hidden="true">◇</span> Secrets <span id="bet-badge" class="badge" hidden></span></button>
+        <button id="tab-bingo" type="button" aria-pressed="true">Bingo <span id="bingo-badge" class="badge" hidden></span></button>
+        <button id="tab-bets" type="button" aria-pressed="false">Secrets <span id="bet-badge" class="badge" hidden></span></button>
       </nav>
       <p class="message" id="feedback" role="status" hidden></p>
       <section id="bingo" aria-labelledby="bingo-title">
@@ -68,18 +77,22 @@
           <button type="button" class="primary" id="first-board">Créer ma grille</button>
         </div>
         <div class="board-key" id="board-key">
-          <span><i class="legend-open">○</i> À cocher</span>
-          <span><i class="legend-pending">…</i> En attente</span>
-          <span><i class="legend-done">✓</i> Validée</span>
+          <span><i class="tile-mark open" aria-hidden="true"></i> À cocher</span>
+          <span><i class="tile-mark pending" aria-hidden="true"></i> En attente</span>
+          <span><i class="tile-mark confirmed" aria-hidden="true"></i> Validée</span>
         </div>
         <p class="bingo-prize"><strong>+25 Mz</strong> par ligne, colonne ou diagonale validée.</p>
         <p class="wins" id="wins" hidden></p>
       </section>
       <section id="bets" aria-labelledby="bets-title" hidden>
         <h1 id="bets-title">Secrets de l’épisode</h1>
-        <p class="intro">Ouvre un pari en achetant du <strong>Oui</strong>. Ensuite, chacun peut miser sur Oui ou Non et faire évoluer la cote.</p>
+        <p class="intro">Ta mise d’ouverture achète du Oui. Les cotes évoluent ensuite avec vos mises.</p>
         <button type="button" class="primary" id="new-bet">Créer un secret</button>
-        <div id="bet-list"></div>
+        <div id="bet-list" role="region" aria-label="Paris en cours"></div>
+        <details id="bet-history" class="history" hidden>
+          <summary>Ancien paris <span id="bet-history-count" class="history-count"></span></summary>
+          <div id="past-bets"></div>
+        </details>
         <details class="history market-rules">
           <summary>Comment se calcule mon gain ?</summary>
           <p>Chaque camp démarre avec 1 Mz virtuel. Au verdict, tes mises gagnantes sont multipliées par la cote finale et le versement est arrondi au Mz inférieur.</p>
