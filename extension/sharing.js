@@ -1,7 +1,7 @@
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export const isShareId = id => typeof id === "string" && uuid.test(id);
 
-function webAddress(value) {
+export function webAddress(value) {
   // Leave room for the title, envelope and encryption in a 64 KiB invitation packet.
   if (typeof value !== "string" || value.length > 64_000) return null;
   try {
@@ -32,7 +32,8 @@ export function readOffer(data) {
   if (!isShareId(data?.id)) return null;
   if (data.kind === "file") return { id: data.id, kind: "file", title: title(data.title) || "Vidéo locale" };
   const address = data.kind === "web" && webAddress(data.url);
-  return address ? { id: data.id, kind: "web", title: title(data.title) || address.host, url: address.href } : null;
+  return address ? { id: data.id, kind: "web", title: title(data.title) || address.host, url: address.href,
+    ...(data.follow === 1 && { follow: 1 }) } : null;
 }
 
 export function inventory(entries) {

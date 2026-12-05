@@ -1,5 +1,6 @@
 import { connect } from "./vendor/mqtt.esm.js";
 import { seal, unseal } from "./keys.js";
+import { newerTrack, readChange, trackId } from "./playlist.js";
 
 const relay = "wss://broker.emqx.io:8084/mqtt";
 const heartbeatMs = 12_000;
@@ -42,10 +43,10 @@ export class DuoLink {
       });
     });
     this.client.on("message", (topic, bytes, packet) => {
-      if (!this.id || topic !== keys.receiveTopic || packet.retain || bytes.length > 4096) return;
+      if (!this.id || topic !== keys.receiveTopic || packet.retain || bytes.length > 65536) return;
       const id = this.id;
       this.inbox = this.inbox.then(async () => {
-        const message = await unseal(keys.receiveKey, bytes);
+        const message = await unseal(keys.receiveKey, bytes, 65536);
         if (this.id === id && !this.closed && message) this.receive(message);
       }).catch(() => {});
     });
@@ -87,7 +88,8 @@ export class DuoLink {
   presence(to, echo) {
     return this.send("presence", {
       waited: this.waitTime(to), heardHello: this.heardHello.has(to),
-      ready: Boolean(this.media.read()), blocked: this.media.blocked(), echo
+      ready: Boolean(this.media.read()), blocked: this.media.blocked(), echo,
+      follow: 1, track: trackId(this.media.track)
     }, to);
   }
 
@@ -103,14 +105,15 @@ export class DuoLink {
     if (m.kind === "presence" && this.peer?.id !== m.from) {
       if (!Number.isSafeInteger(m.waited) || m.waited < 0 || typeof m.ready !== "boolean") return;
       if (this.peer) this.retired.add(this.peer.id);
-      this.peer = { id: m.from, sequence: 0 };
+      this.peer = { id: m.from, sequence: 0, follow: m.follow === 1 };
       this.revision = 0;
       const waited = this.waitTime(m.from);
       const heard = this.heardHello.has(m.from);
       const first = heard === m.heardHello ? waited > m.waited || (waited === m.waited && this.id < m.from) : heard;
-      const startHere = this.role === "manual" ? first : this.role === "host";
+      const currentTrack = this.peer.follow && this.media.track;
+      const startHere = currentTrack ? currentTrack.side === this.keys.side : this.role === "manual" ? first : this.role === "host";
       this.author = startHere ? this.id : m.from;
-      this.awaitingSource = this.role === "guest";
+      this.awaitingSource = currentTrack ? !startHere : this.role === "guest";
       this.requested = false;
       this.phase = "online";
       this.presence(m.from);
@@ -127,6 +130,7 @@ export class DuoLink {
       case "presence":
         this.peer.ready = m.ready === true;
         this.peer.blocked = m.blocked === true;
+        if (this.peer.follow && this.media.track && m.track !== trackId(this.media.track)) this.sendTrack();
         if (Number.isFinite(m.echo)) {
           this.latency = Math.min(1.5, Math.max(0, (performance.now() - m.echo) / 2000));
         }
@@ -135,8 +139,23 @@ export class DuoLink {
         this.presence(m.from, m.stamp);
         break;
       case "request":
-        this.snapshot();
+        if (!this.peer.follow || m.track === trackId(this.media.track)) this.snapshot();
+        else this.sendTrack();
         break;
+      case "track": {
+        const selection = this.peer.follow && readChange(m.selection);
+        if (!selection || !newerTrack(selection, this.media.track)) break;
+        // Reset the playback clock before the new player's first event. A
+        // snapshot from the previous episode cannot seek the replacement.
+        this.revision = 0;
+        this.author = m.from;
+        this.awaitingSource = true;
+        this.requested = false;
+        const applied = this.media.follow(selection);
+        this.presence(m.from);
+        if (applied !== false && this.media.read()) this.requestSnapshot();
+        break;
+      }
       case "state":
       case "snapshot":
       case "tick":
@@ -149,6 +168,7 @@ export class DuoLink {
   }
 
   receiveState(m) {
+    if (this.peer.follow && m.track !== trackId(this.media.track)) return;
     if (!validPlayback(m.playback) || !Number.isSafeInteger(m.revision) || m.revision < 0) return;
     if (m.author !== this.peer.id && m.author !== this.id) return;
     if (m.revision < this.revision || (m.revision === this.revision && m.author < this.author)) return;
@@ -166,24 +186,39 @@ export class DuoLink {
     this.revision++;
     this.author = this.id;
     this.requested = false;
-    this.send("state", { playback, revision: this.revision, author: this.author });
+    this.send("state", { playback, revision: this.revision, author: this.author, track: trackId(this.media.track) });
   }
 
   snapshot(kind = "snapshot") {
     const playback = this.media.read();
-    if (playback && !this.media.blocked()) this.send(kind, { playback, revision: this.revision, author: this.author });
+    if (this.peer?.follow && this.awaitingSource) return;
+    if (playback && !this.media.blocked()) this.send(kind, { playback, revision: this.revision, author: this.author, track: trackId(this.media.track) });
+  }
+
+  sendTrack() {
+    if (this.peer?.follow && this.media.track) this.send("track", { selection: this.media.track });
+  }
+
+  trackChanged() {
+    if (!this.peer?.follow) { this.playerChanged(); return; }
+    this.author = this.id;
+    this.revision = 0;
+    this.awaitingSource = false;
+    this.requested = false;
+    this.sendTrack();
+    this.snapshot();
   }
 
   requestSnapshot() {
     this.requested = true;
-    this.send("request");
+    this.send("request", { track: trackId(this.media.track) });
   }
 
   playerChanged() {
     if (!this.peer) return;
     this.presence(this.peer.id);
     if (this.media.read()) {
-      if (this.role === "host" && this.author === this.id) this.snapshot();
+      if ((this.role === "host" || (this.peer.follow && this.media.track)) && this.author === this.id) this.snapshot();
       else if (this.peer.ready || this.awaitingSource) this.requestSnapshot();
       else this.changed(this.media.read());
     }

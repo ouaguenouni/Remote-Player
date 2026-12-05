@@ -27,12 +27,13 @@ function describe(s) {
   if (s.tabId !== tabId) return ["Séance dans un autre onglet", "La synchronisation suit l’onglet que tu as connecté."];
   if (s.phase === "retrying") return ["Relais indisponible", "Nouvel essai automatique dans quelques secondes."];
   if (s.phase === "connecting") return ["Connexion en cours…", "Ton ordinateur se connecte au relais."];
+  if (s.following) return ["Changement de vidéo", "Cet onglet rejoint la vidéo de ton partenaire."];
   if (!s.ready) return ["À la recherche du lecteur", "Ouvre la vidéo dans cet onglet. Si le site affiche un aperçu, clique dessus pour charger le lecteur."];
   if (s.phase === "waiting") return ["En attente de l’autre", "L’autre ordinateur doit aussi connecter son onglet vidéo."];
   if (s.blocked) return ["Un clic pour démarrer", "Clique sur « Rejoindre la lecture » ou sur Lecture dans ta vidéo."];
   if (s.peerBlocked) return ["Lecture à autoriser", "L’autre lecteur attend un clic pour démarrer la vidéo."];
   if (!s.peerReady) return ["Les ordinateurs sont reliés", "L’autre ordinateur cherche encore son lecteur vidéo."];
-  return ["Lecture à deux", "Utilisez les commandes de la vidéo. Vous pouvez fermer cette fenêtre."];
+  return ["Lecture à deux", s.followsPlaylist ? "Si l’un de vous change de vidéo, cet onglet suit la playlist." : "Utilisez les commandes de la vidéo. Vous pouvez fermer cette fenêtre."];
 }
 
 function indicator(side, ready, blocked, waiting) {
@@ -64,7 +65,7 @@ function invitation(item) {
   name.textContent = item.title;
   const source = document.createElement("small");
   if (item.kind === "web") {
-    source.textContent = new URL(item.url).host + (item.canAccept ? "" : " · Reconnexion au partenaire…");
+    source.textContent = new URL(item.url).host + (item.canAccept ? (item.follow ? " · Cet onglet suivra aussi les prochaines vidéos." : "") : " · Reconnexion au partenaire…");
     source.title = item.url;
   } else source.textContent = "Fichier local · Accepte depuis l’onglet où ta copie est ouverte.";
   const actions = document.createElement("div");

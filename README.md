@@ -31,16 +31,19 @@ Sur l’ordinateur où Chrome est installé, ouvrez Claude Code et collez cette 
 
 > Mets à jour Remote Player depuis https://github.com/ouaguenouni/Remote-Player, branche main. Utilise le dossier déjà chargé dans Chrome pour conserver mon appairage et mes Mz. Vérifie la version installée et laisse-moi recharger l’extension après mon épisode.
 
-Si Chrome charge **extension** depuis un clone sur **main**, lancez `git pull --ff-only origin main` dans ce clone. Pour une installation depuis un dossier extrait, clonez le dépôt GitHub dans un autre dossier, puis copiez le contenu de **extension** à côté du **manifest.json** déjà chargé. Après la séance, ouvrez `chrome://extensions` et cliquez sur **Recharger** sur la carte **Remote Player**. La version **1.3.0** permet de modifier une case de bingo avec l’accord du partenaire.
+Si Chrome charge **extension** depuis un clone sur **main**, lancez `git pull --ff-only origin main` dans ce clone. Pour une installation depuis un dossier extrait, clonez le dépôt GitHub dans un autre dossier, puis copiez le contenu de **extension** à côté du **manifest.json** déjà chargé. Après la séance, ouvrez `chrome://extensions` et cliquez sur **Recharger** sur la carte **Remote Player**. La version **1.4.0** ajoute le suivi des changements de vidéo dans un onglet partagé.
 
 ## Regarder ensemble
 
 1. Dans l’onglet de la vidéo, ouvrez Remote Player et cliquez sur **Proposer un partage**. Vous pouvez déjà lancer la vidéo ou vous placer au passage voulu.
 2. Sur l’autre ordinateur, un compteur apparaît sur l’icône de Remote Player. Ouvrez l’extension pour voir le titre et le site. **Accepter** ouvre la même adresse dans un nouvel onglet et synchronise la lecture avec l’onglet source. **Refuser** écarte l’invitation.
-3. Proposez une deuxième vidéo depuis un autre onglet. Chaque paire d’onglets a ses propres commandes de lecture, pause et position. **Autres onglets partagés** permet de passer d’une séance à l’autre.
-4. **Annuler la proposition** retire une invitation en attente. **Quitter ce partage** ou fermer son onglet arrête la synchronisation de cette paire. Les propositions restent disponibles pendant la session Chrome tant que l’onglet source garde l’adresse proposée.
+3. Dans un onglet partagé, laissez la playlist passer à l’épisode suivant ou choisissez une autre vidéo. L’onglet du partenaire rejoint la nouvelle vidéo et reprend la lecture au même passage. Chacun peut choisir la suite. Cette fonction demande la version **1.4.0** ou ultérieure sur les deux ordinateurs.
+4. Proposez une deuxième vidéo depuis un autre onglet. Chaque paire suit sa propre playlist, sa lecture, ses pauses et sa position. **Autres onglets partagés** permet de passer d’une séance à l’autre.
+5. **Annuler la proposition** retire une invitation en attente. **Quitter ce partage** ou fermer son onglet arrête la synchronisation de cette paire. Les propositions restent disponibles pendant la session Chrome tant que l’onglet source garde l’adresse proposée.
 
 Pour un fichier local, chacun ouvre sa propre copie. Le partenaire accepte depuis l’onglet de son fichier. Pour synchroniser manuellement deux pages dont les adresses diffèrent, cliquez chacun sur **Connecter cet onglet**. Cette connexion manuelle peut coexister avec les partages sur invitation.
+
+Sur une page Web qui garde la même adresse, Remote Player peut suivre l’entrée active d’une playlist, le lecteur sélectionné, une nouvelle page de lecteur intégré ou une source vidéo Web partageable. Si le site garde le changement entièrement à l’intérieur d’un lecteur propriétaire, choisissez le même épisode sur les deux appareils. Pour passer à un autre fichier local, chacun ouvre sa copie dans l’onglet connecté.
 
 ## Manez
 
@@ -48,7 +51,7 @@ Ouvrez **Remote Player → Manez** depuis l’onglet vidéo. Le bingo et les par
 
 Chaque joueur commence avec **100 Mz**. Chacun peut créer une grille de neuf scènes. Le partenaire valide les cases cochées. Chaque ligne, colonne ou diagonale validée rapporte **25 Mz**. Dans **Secrets**, ouvrir un pari place toute la mise initiale sur **Oui**. Les mises modifient les cotes. La première mise rapporte **1 Mz** et deux verdicts identiques règlent le pari. Jusqu’au verdict final, le créateur peut l’annuler pour rendre les mises et reprendre la prime.
 
-Dans **Bingo → Ma grille**, cliquez sur **Modifier une case**, choisissez la case et proposez son nouveau texte. Votre partenaire voit les deux textes et peut accepter ou refuser. Un refus conserve la case et son état. Après acceptation, la nouvelle scène est à cocher. Les Mz déjà gagnés restent acquis et chaque alignement rapporte une seule fois par grille. Pour utiliser cette fonction à deux, rechargez la version **1.3.0** sur les deux ordinateurs.
+Dans **Bingo → Ma grille**, cliquez sur **Modifier une case**, choisissez la case et proposez son nouveau texte. Votre partenaire voit les deux textes et peut accepter ou refuser. Un refus conserve la case et son état. Après acceptation, la nouvelle scène est à cocher. Les Mz déjà gagnés restent acquis et chaque alignement rapporte une seule fois par grille. Cette fonction est disponible depuis la version **1.3.0**.
 
 Chaque profil Chrome conserve les portefeuilles, les grilles, les validations et les paris entre deux épisodes. Chaque duo retrouve sa propre sauvegarde. Lorsque vous jouez sur le même ordinateur, la partie locale a sa propre sauvegarde. Les parties de l’ancienne extension **Manez Club — Démo** se consultent dans celle-ci. La prime de séance tombe toutes les cinq minutes de présence à deux et continue pendant la lecture connectée si vous refermez le panneau. Le jeu du duo utilise un canal chiffré distinct sur le même relais que la vidéo.
 
@@ -63,7 +66,7 @@ L’extension pilote les lecteurs qui exposent une vidéo HTML à Chrome, y comp
 
 ## Ce qui circule entre les appareils
 
-Les deux installations dérivent un secret commun à partir de leurs clés X25519. Les commandes et les messages de présence sont chiffrés sur l’appareil avec AES-GCM et des clés dérivées par HKDF. Chaque connexion utilise un nouvel identifiant de séance. En cliquant sur **Proposer un partage**, vous envoyez au partenaire le titre et l’adresse complète de la page Web, paramètres et fragment compris. Pour un fichier local, l’invitation contient son nom. Chaque partage dispose de son propre canal chiffré. Le site fournit la vidéo directement à chaque navigateur avec les accès de son utilisateur.
+Les deux installations dérivent un secret commun à partir de leurs clés X25519. Les commandes et les messages de présence sont chiffrés sur l’appareil avec AES-GCM et des clés dérivées par HKDF. Chaque connexion utilise un nouvel identifiant de séance. En cliquant sur **Proposer un partage**, vous envoyez au partenaire le titre et l’adresse complète de la page Web, paramètres et fragment compris. Pendant le partage, les changements de vidéo transmettent l’adresse du nouvel épisode et, selon le lecteur, l’entrée de playlist, le numéro du lecteur ou l’adresse Web du lecteur intégré ou du média. Pour un fichier local, l’invitation contient son nom. Chaque partage dispose de son propre canal chiffré. Le site fournit la vidéo directement à chaque navigateur avec les accès de son utilisateur.
 
 L’extension utilise le relais MQTT public de test d’EMQX, par WebSocket sécurisé sur le port 8084. Les deux ordinateurs établissent une connexion sortante. Le relais voit les adresses IP, les horaires, le canal de routage et des messages chiffrés. Sa disponibilité conditionne la synchronisation. [Relais public EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker)
 

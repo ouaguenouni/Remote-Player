@@ -8,6 +8,11 @@
   const roots = new WeakSet();
   let serial = 0;
   let selected = null;
+  let preferred = null;
+  let gestureUntil = 0;
+  let lastFollow = "";
+  let lastFollowKind;
+  let followTimer;
   let timer;
   let rescanAt = 0;
 
@@ -27,12 +32,44 @@
     const h = Math.max(0, Math.min(innerHeight, r.bottom) - Math.max(0, r.top));
     const area = Math.min(w * h, r.width * r.height * (info.visibleRatio ?? 1));
     let value = area + (video.controls ? 2 : 1);
-    if (info.touched && (area > 0 || !video.paused)) value += 4e12 + info.touched;
+    if (info.touched && (area > 0 || !video.paused || video === preferred)) value += 4e12 + info.touched;
     if (document.fullscreenElement?.contains(video) || document.pictureInPictureElement === video) value += 8e12;
     return value;
   }
 
-  function report(changedVideo) {
+  const playlistRoot = '[data-playlist], .playlist, #playlist, .video-playlist, [aria-label*="playlist" i], [aria-label*="liste de lecture" i], [aria-label*="pisodes" i]';
+  const choiceSelector = 'a[href], button, [role="option"], [role="tab"], [role="button"]';
+  const currentSelector = '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [data-active="true"], .is-active, .active, .current, .playing';
+
+  function choices() {
+    const result = [];
+    for (const root of document.querySelectorAll(playlistRoot)) {
+      if (root.parentElement?.closest(playlistRoot)) continue;
+      for (const node of root.querySelectorAll(choiceSelector)) {
+        if (node.disabled || node.closest("form") || (node.matches("a") &&
+            (!/^https?:$/.test(node.protocol) || node.hasAttribute("download") || (node.target && node.target !== "_self")))) continue;
+        const label = (node.getAttribute("aria-label") || node.title || node.textContent || "").replace(/\s+/g, " ").trim();
+        if (!label || label.length > 180) continue;
+        const marker = node.closest(currentSelector);
+        result.push({ node, label, current: Boolean(marker && marker !== root && root.contains(marker)) });
+      }
+    }
+    return result;
+  }
+
+  function videoInfo(video) {
+    const playlist = choices();
+    const active = playlist.filter(choice => choice.current);
+    const title = navigator.mediaSession?.metadata?.title;
+    const named = title && playlist.filter(choice => choice.label === title);
+    const elements = [...videos.keys()].filter(node => node.isConnected);
+    return { url: location.href, source: video.currentSrc || video.src || video.querySelector("source[src]")?.src,
+      ready: video.readyState >= HTMLMediaElement.HAVE_METADATA, duration: Number.isFinite(video.duration) ? video.duration : null,
+      item: active.length === 1 ? active[0].label : named?.length === 1 ? title : null,
+      slot: elements.indexOf(video), count: elements.length };
+  }
+
+  function report(changedVideo, eventType) {
     if (lifecycle.signal.aborted) return;
     let best = null;
     let bestScore = -1;
@@ -55,7 +92,8 @@
     selected = best;
     const info = videos.get(best);
     port.postMessage(best ? {
-      id: info.id, score: bestScore, playback: playback(best),
+      id: info.id, score: bestScore, playback: playback(best), video: videoInfo(best),
+      userChoice: performance.now() < gestureUntil, seeked: changedVideo === best && eventType === "seeked",
       moving: !best.paused && !best.seeking && best.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA,
       blocked: Boolean(info.failure), changed: changedVideo === best
     } : { id: null });
@@ -137,6 +175,14 @@
 
   function onMediaEvent(event, video, info) {
     const type = event.type;
+    if (type === "error") {
+      if (selected === video && lastFollow) port.postMessage({ type: "followFailed", track: lastFollow });
+      return;
+    }
+    if (type === "play" && selected && video !== selected && (selected.paused || selected.ended)) {
+      preferred = video;
+      info.touched = Date.now();
+    }
     if (type === "loadedmetadata") {
       if (info.pendingMetadata && info.desired) {
         info.pendingMetadata = false;
@@ -166,7 +212,7 @@
     }
     if (expected && type === "ratechange") remote = video.playbackRate === expected.value;
     const obsolete = (type === "play" && video.paused) || (type === "pause" && !video.paused);
-    report(remote || obsolete ? null : video);
+    report(remote || obsolete ? null : video, type);
   }
 
   function discover(node) {
@@ -174,7 +220,7 @@
       const info = { id: ++serial, touched: 0, events: new AbortController(), expected: new Map() };
       videos.set(node, info);
       visibility.observe(node);
-      for (const type of ["play", "pause", "seeked", "ratechange", "loadedmetadata", "emptied"]) {
+      for (const type of ["play", "pause", "seeked", "ratechange", "loadedmetadata", "emptied", "error"]) {
         node.addEventListener(type, event => onMediaEvent(event, node, info), { signal: info.events.signal });
       }
     }
@@ -215,6 +261,9 @@
 
   document.addEventListener("pointerdown", event => {
     if (!event.isTrusted) return;
+    clearTimeout(followTimer);
+    gestureUntil = performance.now() + 2000;
+    preferred = null;
     for (const node of event.composedPath()) discover(node);
     for (const [video, info] of videos) {
       const r = video.getBoundingClientRect();
@@ -225,10 +274,65 @@
     report();
   }, { capture: true, signal: lifecycle.signal });
 
+  function httpURL(value) {
+    try {
+      const url = new URL(value);
+      return /^https?:$/.test(url.protocol) && !url.username && !url.password ? url.href : null;
+    } catch { return null; }
+  }
+
+  function selectVideo(video) {
+    if (selected !== video && selected && !selected.paused) {
+      videos.get(selected).expected.set("pause", { value: true, at: performance.now() });
+      selected.pause();
+    }
+    preferred = video;
+    videos.get(video).touched = Date.now();
+    report();
+  }
+
+  function follow(track) {
+    const key = track.step + "/" + track.side;
+    if (lastFollow === key && lastFollowKind === track.kind) { report(); return; }
+    lastFollow = key;
+    lastFollowKind = track.kind;
+    clearTimeout(followTimer);
+    const failed = () => port.postMessage({ type: "followFailed", track: key });
+    const source = httpURL(track.kind === "source" ? track.value : track.source);
+    const elements = [...videos.keys()].filter(video => video.isConnected);
+    const loadSource = () => {
+      if (!source || !selected) return failed();
+      if (track.kind !== "source") port.postMessage({ type: "followFallback", track: key });
+      const found = elements.find(video => video.currentSrc === source || video.src === source);
+      if (found) return selectVideo(found);
+      selected.src = source;
+      selected.load();
+    };
+    if (track.kind === "select") return selectVideo(selected);
+    if (track.kind === "frame") {
+      const frame = httpURL(track.frame);
+      if (window !== window.top && frame && location.href !== frame) location.assign(frame);
+      return;
+    }
+    if (track.kind === "slot" && elements[track.value]) return selectVideo(elements[track.value]);
+    const matching = choices().filter(({ node, label }) => track.kind === "item" ? label === track.value : source && node.href === source);
+    if (matching.length === 1) {
+      matching[0].node.click();
+      report();
+      followTimer = setTimeout(() => {
+        if (!selected || (track.kind === "item" && videoInfo(selected).item === track.value) || selected.currentSrc === source) return;
+        loadSource();
+      }, 2000);
+    } else loadSource();
+  }
+
   port.onMessage.addListener(message => {
-    if (message.type !== "apply" || !selected) return;
+    if (message.type === "probe") { report(); return; }
+    if (!selected) return;
     const info = videos.get(selected);
     if (info.id !== message.id) return;
+    if (message.type === "follow") { follow(message.track); return; }
+    if (message.type !== "apply") return;
     const desired = { ...message.playback, at: performance.now() };
     if (!desired.paused && desired.position !== null) desired.position += message.latency * desired.rate;
     info.pendingMetadata = selected.readyState === HTMLMediaElement.HAVE_NOTHING;
@@ -239,6 +343,7 @@
     visibility.disconnect();
     observer.disconnect();
     clearInterval(timer);
+    clearTimeout(followTimer);
     for (const info of videos.values()) {
       info.events.abort();
       clearPrompt(info);

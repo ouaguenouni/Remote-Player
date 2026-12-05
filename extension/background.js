@@ -39,19 +39,27 @@ async function publish() {
   if (!signal?.peer) return;
   await signal.send("state", inventory(entries));
   for (const item of entries) {
-    if (item.stage === "offered") await signal.send("action", { id: item.id, ...item.media });
+    if (item.stage === "offered") await signal.send("action", { id: item.id, ...item.media, follow: 1 });
   }
 }
 
 async function openVideo(item, loading = false) {
   if (players.has(item.tabId)) throw new Error("Cet onglet participe déjà à un partage.");
   const keys = await derivePair(await getIdentity(), peerCode, item.id === "manual" ? "video" : item.id);
-  const target = new VideoTab(item.tabId);
+  const tab = await chrome.tabs.get(item.tabId);
+  const target = new VideoTab(item.tabId, { side: keys.side, role: item.role, page: tab.url, initialPage: item.initialPage,
+    saved: item.playlist, persist: playlist => enqueue(async () => {
+      const current = byId(item.id);
+      if (target.closed || players.get(item.tabId) !== target || current?.stage !== "active") return;
+      const tab = await tabInfo(item.tabId);
+      await save(replace({ ...current, playlist, title: tab?.title || current.title }));
+    }).catch(console.error) });
   players.set(item.tabId, target);
   try {
     if (loading) target.inject().catch(() => {}); // The navigation listener also attaches after commit.
     else await target.inject();
     target.link = new DuoLink(keys, target, item.role);
+    if (target.pending) target.observe();
   } catch {
     players.delete(item.tabId);
     await target.close();
@@ -66,7 +74,8 @@ async function closeVideo(tabId) {
 }
 
 async function activate(item, loading = false) {
-  const binding = { id: item.id, role: item.role, tabId: item.tabId, title: item.media?.title || item.title, stage: "active" };
+  const binding = { id: item.id, role: item.role, tabId: item.tabId, title: item.media?.title || item.title,
+    ...(item.media?.url && { initialPage: item.media.url }), stage: "active" };
   await openVideo(binding, loading);
   try { await save(replace(binding)); }
   catch (error) { await closeVideo(binding.tabId); throw error; }
@@ -224,8 +233,37 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name === "remote-player-video" && video) video.attach(port);
   else port.disconnect();
 });
-chrome.webNavigation.onCommitted.addListener(details => {
-  if (details.documentLifecycle === "active") players.get(details.tabId)?.inject(details.documentId).catch(() => {});
+function navigation(details, committed) {
+  const video = players.get(details.tabId);
+  if (!video || details.documentLifecycle !== "active") return;
+  if (details.frameId === 0) {
+    const qualifiers = details.transitionQualifiers || [];
+    video.pageChanged(details.url, { committed, documentId: details.documentId,
+      redirect: qualifiers.includes("server_redirect") || qualifiers.includes("client_redirect"),
+      userNavigation: details.transitionType === "typed" || details.transitionType === "link" || qualifiers.includes("forward_back") });
+  } else {
+    for (const port of video.frames.keys()) {
+      if (port.sender.frameId !== details.frameId) continue;
+      if (committed && port.sender.documentId !== details.documentId) { video.frames.delete(port); port.disconnect(); }
+      else port.postMessage({ type: "probe" });
+    }
+  }
+  if (committed) video.inject(details.documentId).catch(() => {});
+}
+chrome.webNavigation.onCommitted.addListener(details => navigation(details, true));
+chrome.webNavigation.onHistoryStateUpdated.addListener(details => navigation(details, false));
+chrome.webNavigation.onReferenceFragmentUpdated.addListener(details => navigation(details, false));
+chrome.webNavigation.onBeforeNavigate.addListener(details => {
+  const video = players.get(details.tabId);
+  if (video && details.frameId === 0 && details.documentLifecycle === "active") video.departing = details.url;
+});
+chrome.webNavigation.onErrorOccurred.addListener(details => {
+  const video = players.get(details.tabId);
+  if (video && details.frameId === 0 && video.departing === details.url) {
+    video.departing = null;
+    if (video.pending && video.track.page === details.url) video.followNotice = "La page de la nouvelle vidéo n’a pas pu se charger.";
+    video.observe();
+  }
 });
 
 async function dropTab(tabId, url) {
@@ -269,7 +307,8 @@ function viewSession(entry) {
   if (entry?.stage !== "active") return null;
   const video = players.get(entry.tabId);
   return { id: entry.id, tabId: entry.tabId, role: entry.role, title: entry.title, phase: video?.link?.phase || "connecting",
-    ready: Boolean(video?.player), blocked: Boolean(video?.blocked()),
+    ready: Boolean(video?.read()), following: Boolean(video?.pending), followsPlaylist: Boolean(video?.page && video?.link?.peer?.follow),
+    blocked: Boolean(video?.blocked()),
     peerReady: Boolean(video?.link?.peer?.ready), peerBlocked: Boolean(video?.link?.peer?.blocked) };
 }
 
@@ -285,7 +324,7 @@ async function status(tabId) {
       canAccept: Boolean(liveInbox()) && (item.kind === "web" || (media?.kind === "file" && !current)) })),
     otherTabs: entries.filter(item => item.tabId !== tabId && ["offered", "active"].includes(item.stage))
       .map(item => ({ tabId: item.tabId, title: item.title || item.media.title, pending: item.stage === "offered" })),
-    notice: notices.get(tabId) || ""
+    notice: players.get(tabId)?.followNotice || notices.get(tabId) || ""
   };
 }
 
@@ -313,7 +352,7 @@ async function handle(message) {
     notices.delete(tabId);
     if (op === "start") {
       if (byId("manual")) throw new Error("Utilise Proposer un partage pour connecter un autre onglet.");
-      await activate({ id: "manual", role: "manual", tabId, title: media?.title || tab.title || "Connexion manuelle" });
+      await activate({ id: "manual", role: "manual", tabId, media, title: media?.title || tab.title || "Connexion manuelle" });
     } else {
       await listen();
       await save([...entries, { id: crypto.randomUUID(), stage: "offered", role: "host", tabId, sourceUrl: tab.url, media }]);
