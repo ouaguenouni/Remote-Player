@@ -31,7 +31,7 @@ Sur l’ordinateur où Chrome est installé, ouvrez Claude Code et collez cette 
 
 > Mets à jour Remote Player depuis https://github.com/ouaguenouni/Remote-Player, branche main. Utilise le dossier déjà chargé dans Chrome pour conserver mon appairage et mes Mz. Vérifie la version installée et laisse-moi recharger l’extension après mon épisode.
 
-Si Chrome charge **extension** depuis un clone sur **main**, lancez `git pull --ff-only origin main` dans ce clone. Pour une installation depuis un dossier extrait, clonez le dépôt GitHub dans un autre dossier, puis copiez le contenu de **extension** à côté du **manifest.json** déjà chargé. Après la séance, ouvrez `chrome://extensions` et cliquez sur **Recharger** sur la carte **Remote Player**. La version **1.2.0** ajoute **Proposer un partage** et les partages simultanés.
+Si Chrome charge **extension** depuis un clone sur **main**, lancez `git pull --ff-only origin main` dans ce clone. Pour une installation depuis un dossier extrait, clonez le dépôt GitHub dans un autre dossier, puis copiez le contenu de **extension** à côté du **manifest.json** déjà chargé. Après la séance, ouvrez `chrome://extensions` et cliquez sur **Recharger** sur la carte **Remote Player**. La version **1.3.0** permet de modifier une case de bingo avec l’accord du partenaire.
 
 ## Regarder ensemble
 
@@ -47,6 +47,8 @@ Pour un fichier local, chacun ouvre sa propre copie. Le partenaire accepte depui
 Ouvrez **Remote Player → Manez** depuis l’onglet vidéo. Le bingo et les paris s’ouvrent dans un panneau latéral. Sur deux ordinateurs déjà appairés, ouvrez chacun le panneau pour retrouver votre duo. Sur un seul ordinateur non appairé, **Joueur 1** et **Joueur 2** permettent de partager une partie locale.
 
 Chaque joueur commence avec **100 Mz**. Chacun peut créer une grille de neuf scènes. Le partenaire valide les cases cochées. Chaque ligne, colonne ou diagonale validée rapporte **25 Mz**. Dans **Secrets**, ouvrir un pari place toute la mise initiale sur **Oui**. Les mises modifient les cotes. La première mise rapporte **1 Mz** et deux verdicts identiques règlent le pari. Jusqu’au verdict final, le créateur peut l’annuler pour rendre les mises et reprendre la prime.
+
+Dans **Bingo → Ma grille**, cliquez sur **Modifier une case**, choisissez la case et proposez son nouveau texte. Votre partenaire voit les deux textes et peut accepter ou refuser. Un refus conserve la case et son état. Après acceptation, la nouvelle scène est à cocher. Les Mz déjà gagnés restent acquis et chaque alignement rapporte une seule fois par grille. Pour utiliser cette fonction à deux, rechargez la version **1.3.0** sur les deux ordinateurs.
 
 Chaque profil Chrome conserve les portefeuilles, les grilles, les validations et les paris entre deux épisodes. Chaque duo retrouve sa propre sauvegarde. Lorsque vous jouez sur le même ordinateur, la partie locale a sa propre sauvegarde. Les parties de l’ancienne extension **Manez Club — Démo** se consultent dans celle-ci. La prime de séance tombe toutes les cinq minutes de présence à deux et continue pendant la lecture connectée si vous refermez le panneau. Le jeu du duo utilise un canal chiffré distinct sur le même relais que la vidéo.
 

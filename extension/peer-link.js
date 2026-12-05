@@ -5,8 +5,9 @@ const HEARTBEAT = 10_000;
 const uuid = /^[a-f0-9-]{36}$/;
 
 export class PeerLink {
-  constructor(keys, onPacket, { version, prefix }) {
+  constructor(keys, onPacket, { version, prefix, presence = null }) {
     this.version = version;
+    this.presenceData = presence;
     this.keys = keys;
     this.onPacket = onPacket;
     this.phase = "connecting";
@@ -73,7 +74,7 @@ export class PeerLink {
       return;
     }
     if (kind === "hello" && to === null) {
-      this.send("presence", null, from);
+      this.send("presence", this.presenceData, from);
       return;
     }
     if (to !== this.session) return;
@@ -82,7 +83,7 @@ export class PeerLink {
       if (this.peer) this.retired.add(this.peer.id);
       this.peer = { id: from, seq: 0, seen: now };
       this.phase = "online";
-      this.send("presence", null, from);
+      this.send("presence", this.presenceData, from);
     }
     if (this.peer?.id !== from || seq <= this.peer.seq) return;
     this.peer.seq = seq;
@@ -91,6 +92,7 @@ export class PeerLink {
     } else if (kind === "presence") {
       const gap = now - this.peer.seen;
       this.peer.seen = now;
+      this.peer.presence = data;
       await this.onPacket(this, kind, gap <= 2 * HEARTBEAT ? gap : 0);
     } else if (kind === "action" || kind === "state") {
       await this.onPacket(this, kind, data);
@@ -100,7 +102,7 @@ export class PeerLink {
   heartbeat() {
     if (!this.session || this.closed) return;
     if (this.peer && performance.now() - this.peer.seen > 2.5 * HEARTBEAT) this.newSession();
-    else if (this.peer) this.send("presence", null);
+    else if (this.peer) this.send("presence", this.presenceData);
     else this.send("hello", null, null);
   }
 

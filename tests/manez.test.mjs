@@ -49,6 +49,116 @@ test("une grille conserve neuf scènes distinctes et un remplacement explicite",
   assert.throws(() => play(play(newGame(), "a", board), "a", board));
 });
 
+test("chacun peut proposer une seule case de sa grille et seul le partenaire décide", () => {
+  for (const owner of ["a", "b"]) {
+    const partner = globalThis.ManezRules.other(owner);
+    const original = play(play(newGame(), owner, board), partner, board);
+    const propose = cellAction("proposeEdit", 4, 0, { owner, label: "  Le témoin revient  " });
+    const review = cellAction("reviewEdit", 4, 1, { owner, approve: true });
+    assert.throws(() => play(original, partner, propose));
+    const waiting = play(original, owner, propose);
+    const cell = waiting.boards[owner].cells[4];
+    assert.equal(cell.label, labels[4]);
+    assert.equal(cell.proposedLabel, "Le témoin revient");
+    assert.throws(() => play(waiting, owner, review));
+    assert.throws(() => play(waiting, partner, { ...review, approve: "oui" }));
+    assert.throws(() => play(waiting, owner, { ...propose, attempt: 1 }));
+    assert.throws(() => play(waiting, owner, cellAction("claim", 4, 1, { owner })));
+
+    const declined = play(waiting, partner, { ...review, approve: false });
+    assert.equal(declined.boards[owner].cells[4].label, labels[4]);
+    assert.equal(declined.boards[owner].cells[4].proposedLabel, undefined);
+    const second = play(declined, owner, { ...propose, attempt: 1, label: "La porte claque" });
+    assert.throws(() => play(second, partner, review));
+    const approved = play(second, partner, { ...review, attempt: 2 });
+    const expected = [...labels];
+    expected[4] = "La porte claque";
+    assert.deepEqual(approved.boards[owner].cells.map(c => c.label), expected);
+    assert.equal(approved.boards[owner].cells[4].status, "open");
+    assert.equal(approved.boards[owner].cells[4].proposedLabel, undefined);
+    assert.deepEqual(approved.boards[partner], original.boards[partner]);
+    assert.deepEqual(approved.balances, original.balances);
+    assert.throws(() => play(approved, partner, { ...review, attempt: 2 }));
+  }
+});
+
+test("les modifications simultanées réservent les textes et restent attachées à leur case et à leur grille", () => {
+  let game = play(newGame(), "a", board);
+  const proposal = cellAction("proposeEdit", 0, 0, { label: "Première neige" });
+  for (const label of [" ", labels[0], labels[8].toUpperCase(), "x".repeat(61)]) {
+    assert.throws(() => play(game, "a", { ...proposal, label }));
+  }
+  for (const cell of [-1, 0.5, 9]) assert.throws(() => play(game, "a", { ...proposal, cell }));
+  game = play(game, "a", proposal);
+  assert.throws(() => play(game, "a", { ...proposal, cell: 1, label: " PREMIÈRE NEIGE " }));
+  game = play(game, "a", { ...proposal, cell: 1, label: "Deuxième nuit" });
+  game = play(game, "b", cellAction("reviewEdit", 1, 1, { approve: true }));
+  assert.equal(game.boards.a.cells[1].label, "Deuxième nuit");
+  assert.equal(game.boards.a.cells[0].proposedLabel, "Première neige");
+  game = play(game, "a", { ...board, previous: 1 });
+  const newProposal = { ...proposal, board: 2, label: "Autre épisode" };
+  game = play(game, "a", newProposal);
+  assert.throws(() => play(game, "b", cellAction("reviewEdit", 0, 1, { approve: true })));
+  assert.equal(game.boards.a.cells[0].proposedLabel, "Autre épisode");
+});
+
+test("un refus conserve le cochage en attente et l’acceptation impose de recocher la nouvelle scène", () => {
+  let game = play(newGame(), "a", board);
+  game = play(game, "a", cellAction("claim", 0, 0));
+  const proposal = cellAction("proposeEdit", 0, 1, { label: "Un train arrive" });
+  game = play(game, "a", proposal);
+  const markReview = cellAction("review", 0, 2, { approve: true });
+  assert.throws(() => play(game, "b", { ...markReview, attempt: 1 }));
+  assert.throws(() => play(game, "b", markReview));
+  const editReview = cellAction("reviewEdit", 0, 2, { approve: false });
+  const refused = play(game, "b", editReview);
+  assert.equal(refused.boards.a.cells[0].status, "pending");
+  assert.equal(play(refused, "b", markReview).boards.a.cells[0].status, "confirmed");
+  const accepted = play(game, "b", { ...editReview, approve: true });
+  assert.equal(accepted.boards.a.cells[0].status, "open");
+  assert.throws(() => play(accepted, "b", markReview));
+});
+
+test("une case validée d’une ancienne grille peut rouvrir sans repayer les alignements déjà gagnés", () => {
+  function confirm(game, index) {
+    const { attempt } = game.boards.a.cells[index];
+    const claimed = play(game, "a", cellAction("claim", index, attempt));
+    return play(claimed, "b", cellAction("review", index, attempt + 1, { approve: true }));
+  }
+  let game = play(newGame(), "a", board);
+  for (const i of [0, 1, 2, 4]) game = confirm(game, i);
+  assert.equal(game.balances.a, 125);
+  delete game.boards.a.rewardedLines; // Existing 1.2 boards stored only the marks.
+  game = play(game, "a", cellAction("proposeEdit", 0, 1, { label: "Une panne" }));
+  assert.deepEqual(completed(game.boards.a), [0]);
+  const refused = play(game, "b", cellAction("reviewEdit", 0, 2, { approve: false }));
+  assert.deepEqual(completed(refused.boards.a), [0]);
+  game = play(game, "b", cellAction("reviewEdit", 0, 2, { approve: true }));
+  assert.deepEqual(completed(game.boards.a), []);
+  assert.equal(game.balances.a, 125);
+  game = confirm(JSON.parse(JSON.stringify(game)), 0);
+  assert.equal(game.balances.a, 125);
+  game = confirm(game, 8);
+  assert.deepEqual(completed(game.boards.a), [0, 6]);
+  assert.equal(game.balances.a, 150);
+});
+
+test("le renvoi d’une modification ou de son verdict après reconnexion ne les applique qu’une fois", () => {
+  const command = cellAction("proposeEdit", 7, 0, { owner: "b", label: "Quelqu’un appelle" });
+  const request = { seq: 1, command };
+  const start = { game: play(newGame(), "b", board), ack: 0, pending: null, error: "" };
+  const proposed = applyRequest(start, request);
+  assert.strictEqual(applyRequest(proposed, request), proposed);
+  const peer = acceptSnapshot({ ...start, pending: request }, proposed);
+  assert.equal(peer.pending, null);
+  assert.equal(peer.game.boards.b.cells[7].proposedLabel, command.label);
+  const decision = cellAction("reviewEdit", 7, 1, { owner: "b", approve: true });
+  const settled = { ...proposed, game: play(proposed.game, "a", decision) };
+  assert.equal(acceptSnapshot(peer, settled).game.boards.b.cells[7].label, command.label);
+  assert.throws(() => play(settled.game, "a", decision));
+  assert.equal(acceptSnapshot(settled, proposed), null);
+});
+
 test("une mise immobilisée ne peut pas être dépensée deux fois", () => {
   let game = play(newGame(), "a", offer);
   for (const stake of [0, -1, 3.5, 61, Infinity, NaN, "10"]) {

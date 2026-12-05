@@ -34,6 +34,8 @@ let actionVersion = 0;
 let sampledAt = performance.now();
 let lastReceipt = "";
 let formBoard = 0;
+let choosingCell = false;
+let editTarget = null;
 let order = null;
 let cancelId = null;
 const rendered = new Map();
@@ -88,6 +90,7 @@ function receive(value) {
   const sameRoom = value.room === table?.room && value.side === table?.side;
   if (!sameRoom) {
     ownBoard = true;
+    choosingCell = false;
     lastReceipt = "";
     $("feedback").hidden = true;
     document.querySelector("dialog[open]")?.close();
@@ -99,7 +102,7 @@ function receive(value) {
     const receipt = table.room + "/" + table.receipt;
     if (lastReceipt !== receipt) tell(table.error, true);
     lastReceipt = receipt;
-  } else if (confirmed) tell("Action confirmée par la table.");
+  } else if (confirmed) tell("Action enregistrée pour votre duo.");
 }
 
 async function submit(command) {
@@ -114,13 +117,15 @@ async function submit(command) {
     let message = {
       board: "Ta grille est prête.", claim: "Case envoyée à ton partenaire.",
       review: command.approve ? "Case validée." : "Case refusée. Elle pourra être recochée.",
+      proposeEdit: "Modification envoyée à ton partenaire.",
+      reviewEdit: command.approve ? "Modification acceptée. La nouvelle scène est à cocher." : "Modification refusée. La case garde son texte.",
       newMarket: "Pari créé. Ta mise d’ouverture est placée sur Oui.", stake: "Mise enregistrée sur " + votes[command.outcome] + ".",
       cancelBet: "Pari annulé. Les portefeuilles ont été remboursés.",
       marketVote: "Verdict enregistré.", withdrawMarket: "Secret retiré.",
       accept: "Pari accepté. Les deux mises sont en jeu.",
       dismiss: "Proposition close. La mise a été rendue.", vote: "Verdict enregistré."
     }[command.type];
-    if (table?.pending) message = "Action envoyée. Confirmation en cours…";
+    if (table?.pending) message = command.type === "proposeEdit" ? "Proposition envoyée. Ton partenaire devra la valider." : "Action envoyée. Confirmation en cours…";
     else if (command.type === "review") {
       const owner = rules.other(player);
       const earned = game().balances[owner] - before.balances[owner];
@@ -184,15 +189,23 @@ function account() {
 function reviews() {
   const owner = rules.other(side());
   const board = game().boards[owner];
-  const waiting = (board?.cells || []).map((cell, index) => ({ ...cell, index })).filter(cell => cell.status === "pending");
+  const waiting = (board?.cells || []).map((cell, index) => ({ ...cell, index })).filter(cell => cell.proposedLabel || cell.status === "pending");
   badge("bingo-badge", waiting.length);
-  if (!changed("reviews", [owner, board?.id, waiting, playable()])) return;
+  if (!changed("reviews", [owner, board?.id, waiting, playable(), table?.cellEdits])) return;
   $("reviews").replaceChildren(...waiting.map(cell => {
     const item = element("div", null, "review");
     const controls = element("div", null, "controls");
-    const review = approve => submit({ type: "review", owner, board: board.id, cell: cell.index, attempt: cell.attempt, approve });
-    controls.append(button("Valider", "primary", () => review(true), playable()), button("Refuser", "minor", () => review(false), playable()));
-    item.append(element("small", "Ton partenaire a coché"), element("strong", cell.label), controls);
+    const type = cell.proposedLabel ? "reviewEdit" : "review";
+    const review = approve => submit({ type, owner, board: board.id, cell: cell.index, attempt: cell.attempt, approve });
+    if (cell.proposedLabel) {
+      item.append(element("small", "Modification de la case " + (cell.index + 1)),
+        element("p", "Texte actuel · " + cell.label, "review-current"), element("strong", "Proposition · " + cell.proposedLabel));
+      if (cell.status !== "open") item.append(element("p", "Si tu acceptes, ton partenaire devra recocher cette case.", "hint"));
+    } else item.append(element("small", "Ton partenaire a coché"), element("strong", cell.label));
+    const enabled = playable() && (!cell.proposedLabel || table.cellEdits === true);
+    controls.append(button(cell.proposedLabel ? "Accepter la modification" : "Valider", "primary", () => review(true), enabled),
+      button("Refuser", "minor", () => review(false), enabled));
+    item.append(controls);
     return item;
   }));
 }
@@ -202,7 +215,15 @@ function bingo() {
   const board = game().boards[owner];
   pressed("mine", ownBoard);
   pressed("theirs", !ownBoard);
-  $("new-board").hidden = !ownBoard || !board;
+  const editing = choosingCell && ownBoard && Boolean(board) && table?.cellEdits === true;
+  $("edit-cell").hidden = $("new-board").hidden = !ownBoard || !board;
+  $("edit-cell").disabled = !playable() || !table?.cellEdits || (!editing && board?.cells.every(cell => cell.proposedLabel));
+  pressed("edit-cell", editing);
+  const olderVersion = ownBoard && board && playable() && !table.cellEdits;
+  $("edit-prompt").hidden = !editing && !olderVersion;
+  if (changed("edit-prompt", Boolean(olderVersion))) {
+    $("edit-prompt").textContent = olderVersion ? "Pour modifier une case, rechargez Remote Player 1.3.0 sur les deux ordinateurs." : "Choisis la case à modifier.";
+  }
   $("new-board").disabled = !playable();
   $("first-board").hidden = !ownBoard;
   $("first-board").disabled = !playable();
@@ -212,16 +233,20 @@ function bingo() {
   const wins = rules.completed(board);
   $("wins").hidden = !wins.length;
   $("wins").textContent = wins.map(i => rules.lineNames[i]).join(" · ") + " (" + signedMz(wins.length * rules.LINE_REWARD) + ")";
-  if (!changed("grid", [owner, ownBoard, board, playable()])) return;
+  if (!changed("grid", [owner, ownBoard, editing, board, playable()])) return;
   const winning = new Set(wins.flatMap(i => rules.lines[i]));
   $("grid").replaceChildren(...(board?.cells || []).map((cell, index) => {
-    const claim = () => submit({ type: "claim", owner, board: board.id, cell: index, attempt: cell.attempt });
-    const node = button("", "tile " + cell.status + (winning.has(index) ? " win" : ""), claim, ownBoard && cell.status === "open" && playable());
-    node.setAttribute("aria-label", cell.label + " · " + labels[cell.status]);
-    node.title = labels[cell.status];
+    const target = { owner, board: board.id, cell: index, attempt: cell.attempt };
+    const activate = editing ? () => openCellEdit(target, cell) : () => submit({ type: "claim", ...target });
+    const enabled = ownBoard && !cell.proposedLabel && (editing || cell.status === "open") && playable();
+    const node = button("", "tile " + cell.status + (winning.has(index) ? " win" : ""), activate, enabled);
+    const description = editing ? "Modifier la case " + (index + 1) + " · " + cell.label : cell.label + " · " + labels[cell.status];
+    node.setAttribute("aria-label", description + (cell.proposedLabel ? " · Modification en attente · " + cell.proposedLabel : ""));
+    node.title = node.getAttribute("aria-label");
     const mark = element("span", { open: "", pending: "…", confirmed: "✓" }[cell.status], "tile-mark");
     mark.setAttribute("aria-hidden", "true");
     node.append(mark, element("span", cell.label));
+    if (cell.proposedLabel) node.append(element("small", "Modification en attente · " + cell.proposedLabel));
     return node;
   }));
 }
@@ -449,9 +474,47 @@ function render() {
   updateOrder();
   updateOpening();
   updateCancellation();
+  updateCellEdit();
 }
 
+function openCellEdit(target, cell) {
+  editTarget = target;
+  choosingCell = false;
+  bingo();
+  $("edit-title").textContent = "Modifier la case " + (target.cell + 1);
+  $("edit-label").value = cell.label;
+  openDialog("edit-dialog");
+  updateCellEdit();
+  $("edit-label").focus();
+  $("edit-label").select();
+}
+
+function updateCellEdit() {
+  if (!$("edit-dialog").open || !editTarget) return;
+  const board = game().boards[editTarget.owner];
+  const cell = board?.cells[editTarget.cell];
+  const current = board?.id === editTarget.board && cell?.attempt === editTarget.attempt && !cell.proposedLabel;
+  const text = $("edit-label").value.trim();
+  $("edit-submit").disabled = !current || !playable() || !table?.cellEdits || !text || text === cell.label;
+  if (!current) $("edit-hint").textContent = "Cette case a changé. Rouvre-la pour proposer une modification.";
+  else $("edit-hint").textContent = cell.status === "open" ? "Ton partenaire pourra accepter ou refuser le nouveau texte."
+    : "Si ton partenaire accepte, tu devras recocher cette case. Tu gardes tes Mz déjà gagnés.";
+}
+
+$("edit-cell").onclick = () => { choosingCell = !choosingCell; bingo(); };
+$("edit-label").oninput = updateCellEdit;
+$("edit-dialog").onclose = () => {
+  editTarget = null;
+  if (document.activeElement === document.body && tab === "bingo" && !$("edit-cell").hidden) $("edit-cell").focus();
+};
+$("edit-form").onsubmit = async event => {
+  event.preventDefault();
+  if (editTarget && await submit({ type: "proposeEdit", ...editTarget, label: $("edit-label").value })) $("edit-dialog").close();
+};
+
 function openBoard() {
+  choosingCell = false;
+  bingo();
   formBoard = game().boards[side()]?.id || 0;
   $("board-title").textContent = formBoard ? "Nouvelle grille" : "Créer ma grille";
   $("board-save").textContent = formBoard ? "Remplacer ma grille" : "Créer ma grille";
@@ -516,13 +579,14 @@ for (const player of ["a", "b"]) $("role-" + player).onclick = async () => {
   finally { busy = false; render(); }
 };
 for (const page of ["bingo", "bets"]) $("tab-" + page).onclick = () => {
+  choosingCell = false;
   tab = page;
   tell("");
   render();
   chrome.storage.local.set({ "manez:view": tab }).catch(error => tell(error.message, true));
 };
 $("mine").onclick = () => { ownBoard = true; render(); };
-$("theirs").onclick = () => { ownBoard = false; render(); };
+$("theirs").onclick = () => { ownBoard = false; choosingCell = false; render(); };
 
 async function update() {
   if (document.hidden || busy || polling) return;

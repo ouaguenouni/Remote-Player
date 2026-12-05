@@ -13,6 +13,7 @@
   ];
   const lineNames = ["Ligne 1", "Ligne 2", "Ligne 3", "Colonne 1", "Colonne 2", "Colonne 3", "Diagonale ↘", "Diagonale ↙"];
   const other = side => side === "a" ? "b" : "a";
+  const labelKey = label => label.toLocaleLowerCase("fr");
   const grant = period => grants[period % grants.length];
   const completed = board => board ? lines.flatMap((cells, i) => cells.every(n => board.cells[n].status === "confirmed") ? [i] : []) : [];
   const liveBet = bet => ["offered", "active", "open", "locked"].includes(bet.status);
@@ -62,17 +63,25 @@
     requireRule(action.previous === previous, "Ta grille a changé. Rouvre sa création.");
     requireRule(Array.isArray(action.labels) && action.labels.length === 9, "Il faut neuf scènes pour créer ta grille.");
     const labels = Array.from(action.labels, value => phrase(value, 60));
-    requireRule(new Set(labels.map(label => label.toLocaleLowerCase("fr"))).size === 9, "Choisis neuf scènes différentes.");
+    requireRule(new Set(labels.map(labelKey)).size === 9, "Choisis neuf scènes différentes.");
     game.boards[side] = { id: previous + 1, cells: labels.map(label => ({ label, status: "open", attempt: 0 })) };
   }
 
-  function markCell(game, side, action) {
-    const owner = action.type === "claim" ? side : other(side);
+  function locateCell(game, owner, action) {
     const board = game.boards[owner];
     requireRule(board && board.id === action.board && action.owner === owner, "Cette action appartient à une autre grille.");
     requireRule(Number.isInteger(action.cell) && action.cell >= 0 && action.cell < 9, "Case inconnue.");
     const cell = board.cells[action.cell];
     requireRule(cell.attempt === action.attempt, "Cette demande a déjà changé.");
+    // Older boards paid every completed line before any cell could be reopened.
+    board.rewardedLines ??= completed(board);
+    return { board, cell };
+  }
+
+  function markCell(game, side, action) {
+    const owner = action.type === "claim" ? side : other(side);
+    const { board, cell } = locateCell(game, owner, action);
+    requireRule(!cell.proposedLabel, "La modification de cette case attend une réponse.");
     if (action.type === "claim") {
       requireRule(cell.status === "open", "Cette case a déjà été cochée.");
       cell.status = "pending";
@@ -80,10 +89,36 @@
       return;
     }
     requireRule(cell.status === "pending" && typeof action.approve === "boolean", "Cette case n’attend plus de validation.");
-    const before = completed(board);
     cell.status = action.approve ? "confirmed" : "open";
-    const won = completed(board).filter(i => !before.includes(i));
-    if (won.length) credit(game, owner, won.length * LINE_REWARD, won.map(i => lineNames[i]).join(" + "));
+    const won = completed(board).filter(i => !board.rewardedLines.includes(i));
+    if (won.length) {
+      board.rewardedLines.push(...won);
+      credit(game, owner, won.length * LINE_REWARD, won.map(i => lineNames[i]).join(" + "));
+    }
+  }
+
+  function editCell(game, side, action) {
+    const proposing = action.type === "proposeEdit";
+    const { board, cell } = locateCell(game, proposing ? side : other(side), action);
+    if (proposing) {
+      requireRule(!cell.proposedLabel, "Cette case a déjà une modification en attente.");
+      const label = phrase(action.label, 60);
+      requireRule(label !== cell.label, "Le texte de la case est déjà identique.");
+      const key = labelKey(label);
+      const duplicate = board.cells.some(candidate => candidate !== cell && (
+        labelKey(candidate.label) === key || (candidate.proposedLabel && labelKey(candidate.proposedLabel) === key)
+      ));
+      requireRule(!duplicate, "Cette scène figure déjà sur ta grille ou dans une proposition en attente.");
+      cell.proposedLabel = label;
+      cell.attempt++;
+      return;
+    }
+    requireRule(cell.proposedLabel && typeof action.approve === "boolean", "Cette modification n’attend plus de réponse.");
+    if (action.approve) {
+      cell.label = cell.proposedLabel;
+      cell.status = "open";
+    }
+    delete cell.proposedLabel;
   }
 
   function checkRoom(game) {
@@ -256,6 +291,8 @@
       case "board": makeBoard(next, side, action); break;
       case "claim":
       case "review": markCell(next, side, action); break;
+      case "proposeEdit":
+      case "reviewEdit": editCell(next, side, action); break;
       case "newMarket": createMarket(next, side, action); break;
       case "cancelBet": cancelBet(next, side, action.id); break;
       case "stake":

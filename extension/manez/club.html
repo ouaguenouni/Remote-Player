@@ -56,8 +56,12 @@
             <button id="mine" type="button" aria-pressed="true">Ma grille</button>
             <button id="theirs" type="button" aria-pressed="false">Sa grille</button>
           </div>
-          <button type="button" class="underlink" id="new-board">Nouvelle grille</button>
+          <div class="board-actions">
+            <button type="button" class="underlink" id="edit-cell" aria-pressed="false" aria-controls="grid" hidden>Modifier une case</button>
+            <button type="button" class="underlink" id="new-board">Nouvelle grille</button>
+          </div>
         </div>
+        <p class="hint" id="edit-prompt" role="status" hidden></p>
         <div id="grid" class="grid" aria-label="Grille de bingo"></div>
         <div id="empty-grid" class="empty" hidden>
           <p id="empty-grid-text"></p>
@@ -94,6 +98,18 @@
         <div class="fields" id="fields"></div>
         <p class="message error form-error" role="alert" hidden></p>
         <button type="submit" class="primary" id="board-save">Créer ma grille</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <div class="dialog-body">
+      <div class="dialog-heading"><h2 id="edit-title">Modifier la case</h2><button class="close" type="button" data-close aria-label="Fermer">×</button></div>
+      <form id="edit-form">
+        <label for="edit-label">Nouveau texte</label>
+        <input id="edit-label" type="text" required maxlength="60" aria-describedby="edit-hint">
+        <p class="hint" id="edit-hint"></p>
+        <p class="message error form-error" role="alert" hidden></p>
+        <button type="submit" class="primary" id="edit-submit">Proposer la modification</button>
       </form>
     </div>
   </dialog>

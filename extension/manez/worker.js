@@ -115,13 +115,13 @@ function phase() {
 async function status() {
   if (!table) {
     await localClock();
-    return { room: localKey, side: local.side, phase: "local", game: local.game, elapsed: local.game.elapsed + localElapsed };
+    return { room: localKey, side: local.side, phase: "local", cellEdits: true, game: local.game, elapsed: local.game.elapsed + localElapsed };
   }
   const { side, record, link } = table;
   const currentPhase = phase();
   const sample = side === "a" ? link.peer?.seen : table.sampleAt;
   const lead = currentPhase === "online" ? Math.min(20_000, Math.max(0, performance.now() - sample)) : 0;
-  return { room: table.room, side, phase: currentPhase, game: record.game,
+  return { room: table.room, side, phase: currentPhase, game: record.game, cellEdits: link.peer?.presence?.cellEdits === true,
     pending: Boolean(record.pending), receipt: record.ack, error: side === "b" ? record.error : "",
     elapsed: (record.game?.elapsed || 0) + lead };
 }
@@ -142,6 +142,9 @@ async function handle(message) {
       if (message.op !== "play" || phase() !== "online" || !table.record.game) throw new Error("Attends que vous soyez tous les deux à la table.");
       const { record, side, link } = table;
       if (record.pending) throw new Error("Ton action précédente attend sa confirmation.");
+      if (["proposeEdit", "reviewEdit"].includes(message.command?.type) && link.peer?.presence?.cellEdits !== true) {
+        throw new Error("Rechargez la version 1.3.0 de Remote Player sur les deux ordinateurs pour modifier une case.");
+      }
       const game = rules.play(record.game, side, message.command);
       if (side === "a") {
         await save({ ...record, game });
